@@ -23,7 +23,7 @@ class ConnectionService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_DISCONNECT) {
-            (application as TrackpadApp).hid.disconnect()
+            (application as TrackpadApp).disconnectAll()
             stopSelf()
             return START_NOT_STICKY
         }

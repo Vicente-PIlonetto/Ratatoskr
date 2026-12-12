@@ -42,7 +42,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import app.trackpad.bt.HidState
 import app.trackpad.bt.Link
 import app.trackpad.core.engine.TrackpadEngine
 import app.trackpad.core.gesture.GestureRecognizer
@@ -53,13 +52,14 @@ import app.trackpad.data.Settings
 @Composable
 fun TrackpadScreen(
     engine: TrackpadEngine,
-    state: HidState,
+    link: Link,
+    deviceName: String?,
     settings: Settings,
     onComputers: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val activity = LocalContext.current as Activity
-    val keepOn = state.link == Link.CONNECTED || state.link == Link.RECONNECTING
+    val keepOn = link == Link.CONNECTED || link == Link.RECONNECTING
     DisposableEffect(keepOn, settings.dimScreen) {
         val w = activity.window
         if (keepOn) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -81,7 +81,8 @@ fun TrackpadScreen(
             if (settings.screenButtons && !settings.buttonsOnTop) ButtonStrip(engine, top = false)
         }
         StatusBar(
-            state = state,
+            link = link,
+            deviceName = deviceName,
             onComputers = onComputers,
             onSettings = onSettings,
             alignBottom = settings.screenButtons && settings.buttonsOnTop,
@@ -90,8 +91,8 @@ fun TrackpadScreen(
 }
 
 @Composable
-private fun BoxScope.StatusBar(state: HidState, onComputers: () -> Unit, onSettings: () -> Unit, alignBottom: Boolean) {
-    val status = when (state.link) {
+private fun BoxScope.StatusBar(link: Link, deviceName: String?, onComputers: () -> Unit, onSettings: () -> Unit, alignBottom: Boolean) {
+    val status = when (link) {
         Link.CONNECTED -> "Conectado"
         Link.CONNECTING -> "Conectando"
         Link.RECONNECTING -> "Reconectando"
@@ -105,10 +106,10 @@ private fun BoxScope.StatusBar(state: HidState, onComputers: () -> Unit, onSetti
             .background(Palette.Pad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        state.device?.let { Text(it.name, style = Type.tiny, modifier = Modifier.padding(start = 10.dp, end = 8.dp)) }
+        deviceName?.let { Text(it, style = Type.tiny, modifier = Modifier.padding(start = 10.dp, end = 8.dp)) }
         Text(
             status,
-            style = Type.tiny.copy(color = if (state.link == Link.CONNECTED) Palette.Olive else Palette.Text),
+            style = Type.tiny.copy(color = if (link == Link.CONNECTED) Palette.Olive else Palette.Text),
             modifier = Modifier.padding(end = 6.dp),
         )
         BarButton("Computadores", onComputers)

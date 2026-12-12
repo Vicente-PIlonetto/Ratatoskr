@@ -43,6 +43,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.hid.start()
+        app.net.start()
+        app.net.setForeground(true)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        app.net.setForeground(false)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -61,13 +68,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Root(app: TrackpadApp) {
     val hid = app.hid
-    val state by hid.state.collectAsStateWithLifecycle()
+    val net = app.net
+    val hidState by hid.state.collectAsStateWithLifecycle()
+    val netState by net.state.collectAsStateWithLifecycle()
     val settings by app.settings.settings.collectAsStateWithLifecycle()
     var stack by rememberSaveable { mutableStateOf(listOf(Screen.CONNECTION)) }
     var pairingHint by remember { mutableStateOf(false) }
     val screen = stack.last()
     fun go(s: Screen) { stack = stack + s }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
+
+    // O modo Wi-Fi tem prioridade quando está em uso; senão vale o Bluetooth.
+    val wifiActive = netState.link != Link.IDLE
+    val activeLink = if (wifiActive) netState.link else hidState.link
+    val activeName = if (wifiActive) netState.computer?.name else hidState.device?.name
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hid.start()
@@ -82,8 +96,8 @@ private fun Root(app: TrackpadApp) {
         if (!hid.hasBluetoothPermissions()) permissions.launch(hid.requiredPermissions()) else hid.start()
     }
     // Abre o trackpad sozinho quando a conexão acontece na tela de computadores.
-    LaunchedEffect(state.link) {
-        if (state.link == Link.CONNECTED) {
+    LaunchedEffect(activeLink) {
+        if (activeLink == Link.CONNECTED) {
             pairingHint = false
             if (stack.last() == Screen.CONNECTION) go(Screen.TRACKPAD)
         }
@@ -91,14 +105,47 @@ private fun Root(app: TrackpadApp) {
 
     BackHandler(enabled = stack.size > 1) { back() }
 
-    val devices = remember(state.bondedVersion, state.link, state.permissionsGranted, state.bluetoothOn, state.registered) {
+    val btDevices = remember(hidState.bondedVersion, hidState.link, hidState.permissionsGranted, hidState.bluetoothOn, hidState.registered) {
         hid.bondedDevices()
+    }
+    val items = buildList {
+        settings.netComputers.forEach { c ->
+            val online = netState.discovered.any { it.id == c.id }
+            add(
+                ComputerItem(
+                    key = c.deviceKey, name = c.name, transport = Transport.WIFI,
+                    detail = "Wi-Fi · ${c.host}" + if (online) "" else " · não encontrado",
+                    link = if (netState.computer?.address == c.deviceKey) netState.link else Link.IDLE,
+                    paired = true, profile = settings.profileFor(c.deviceKey),
+                ),
+            )
+        }
+        netState.discovered.filter { d -> settings.netComputers.none { it.id == d.id } }.forEach { d ->
+            add(
+                ComputerItem(
+                    key = "net:${d.id}", name = d.name, transport = Transport.WIFI,
+                    detail = "Wi-Fi · ${d.host} · não pareado", link = Link.IDLE,
+                    paired = false, profile = settings.profileFor("net:${d.id}"),
+                ),
+            )
+        }
+        btDevices.forEach { d ->
+            add(
+                ComputerItem(
+                    key = d.address, name = d.name, transport = Transport.BLUETOOTH,
+                    detail = "Bluetooth · ${d.address}",
+                    link = if (hidState.device?.address == d.address) hidState.link else Link.IDLE,
+                    paired = true, profile = settings.profileFor(d.address),
+                ),
+            )
+        }
     }
 
     when (screen) {
         Screen.TRACKPAD -> TrackpadScreen(
-            engine = hid.engine,
-            state = state,
+            engine = app.engine,
+            link = activeLink,
+            deviceName = activeName,
             settings = settings,
             onComputers = { stack = listOf(Screen.CONNECTION) },
             onSettings = { go(Screen.SETTINGS) },
@@ -106,20 +153,33 @@ private fun Root(app: TrackpadApp) {
         else -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
             when (screen) {
                 Screen.CONNECTION -> ConnectionScreen(
-                    state = state,
-                    settings = settings,
-                    devices = devices,
+                    hidState = hidState,
+                    message = netState.message,
+                    items = items,
+                    activeLink = activeLink,
                     pairingHint = pairingHint,
-                    onConnect = hid::connect,
-                    onDisconnect = hid::disconnect,
-                    onProfile = app.settings::setDeviceProfile,
-                    onPair = {
+                    pairing = netState.pairing,
+                    onConnect = { item ->
+                        if (item.transport == Transport.WIFI) net.connect(item.key.removePrefix("net:")) else hid.connect(item.key)
+                    },
+                    onDisconnect = { item ->
+                        if (item.transport == Transport.WIFI) net.disconnect() else hid.disconnect()
+                    },
+                    onPairWifi = { item ->
+                        netState.discovered.firstOrNull { "net:${it.id}" == item.key }?.let(net::startPairing)
+                    },
+                    onForget = { item -> net.forget(item.key.removePrefix("net:")) },
+                    onProfile = { item, p -> app.settings.setDeviceProfile(item.key, p) },
+                    onPairBluetooth = {
                         hid.beginPairing()
                         discoverable.launch(
                             Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
                                 .putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 120),
                         )
                     },
+                    onAddAddress = net::addManual,
+                    onConfirmPairing = net::confirmPairing,
+                    onCancelPairing = net::cancelPairing,
                     onOpenTrackpad = { go(Screen.TRACKPAD) },
                     onSettings = { go(Screen.SETTINGS) },
                     onDiagnostics = { go(Screen.DIAGNOSTICS) },
@@ -134,7 +194,7 @@ private fun Root(app: TrackpadApp) {
                     onDiagnostics = { go(Screen.DIAGNOSTICS) },
                     onBack = ::back,
                 )
-                Screen.DIAGNOSTICS -> DiagnosticsScreen(state, onBack = ::back)
+                Screen.DIAGNOSTICS -> DiagnosticsScreen(hidState, netState, onBack = ::back)
                 Screen.TRACKPAD -> Unit
             }
         }

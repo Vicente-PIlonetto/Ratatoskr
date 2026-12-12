@@ -4,6 +4,10 @@ App Android que transforma o celular num trackpad Bluetooth. O celular se aprese
 computador como um mouse Bluetooth comum (perfil HID, API `BluetoothHidDevice`), então
 não é preciso instalar nada no Windows nem no Linux.
 
+Também tem o **modo Wi-Fi**, para celulares sem suporte a HID (ou quando o Bluetooth
+atrapalha): o app fala com um programa pequeno no computador (`linux/trackpad-helper`),
+que cria um mouse e um teclado virtuais pelo uinput. Por enquanto só no Linux.
+
 - Android 9 ou mais novo, sempre na horizontal.
 - Depende do fabricante deixar o `BluetoothHidDevice` ligado. A tela **Diagnóstico** diz
   se o seu celular permite.
@@ -33,6 +37,82 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 Na primeira abertura o app pede as permissões de Bluetooth (dispositivos próximos) e de
 notificação. A de notificação é opcional: sem ela o app funciona, só não mostra o aviso
 de conexão.
+
+## Modo Wi-Fi (Linux)
+
+O celular e o computador precisam estar na mesma rede (ou no mesmo tailnet do
+Tailscale, usando "Adicionar por endereço").
+
+### 1. Permissão do uinput
+
+O programa escreve em `/dev/uinput`. No Arch, o módulo costuma já estar carregado e o
+arquivo pertence ao grupo `input`:
+
+```sh
+ls -l /dev/uinput          # crw-rw---- root input
+groups | grep -w input     # seu usuário precisa estar no grupo input
+```
+
+Se não estiver no grupo: `sudo usermod -aG input $USER` e entre de novo na sessão.
+Se `/dev/uinput` não existir: `sudo modprobe uinput` e, para carregar sempre,
+`echo uinput | sudo tee /etc/modules-load.d/uinput.conf`.
+
+### 2. Firewall
+
+Com o ufw ativo, libere as portas UDP 47822 (uso) e 47823 (pareamento) só para a rede
+local e o Tailscale:
+
+```sh
+sudo ufw allow from 192.168.0.0/24 to any port 47822:47823 proto udp
+sudo ufw allow in on tailscale0 to any port 47822:47823 proto udp
+```
+
+(Troque `192.168.0.0/24` pela sua rede, se for outra.)
+
+### 3. Instalar e ligar o serviço
+
+```sh
+./linux/install.sh
+```
+
+Isso copia o programa para `~/.local/bin/trackpad-helper` e liga o serviço do usuário
+`trackpad-helper` (systemd). Para ver o que ele está fazendo:
+
+```sh
+systemctl --user status trackpad-helper
+journalctl --user -u trackpad-helper -f
+```
+
+### 4. Parear
+
+1. No computador: `trackpad-helper pair` (fica esperando o celular).
+2. No celular: o computador aparece na lista como "não pareado". Toque em **Parear**.
+3. Os dois mostram um código de 6 dígitos. Se forem iguais, responda `s` no terminal e
+   toque em **Os códigos são iguais** no celular.
+
+O pareamento usa troca de chaves Diffie-Hellman; o código confirma que ninguém no
+meio trocou as chaves. Depois disso, todo pacote vai assinado (HMAC-SHA256) e com
+número de sequência, então outra pessoa na rede não consegue mexer no seu mouse nem
+repetir pacotes gravados. O conteúdo não é criptografado (são movimentos de mouse e
+alguns atalhos).
+
+Outros comandos: `trackpad-helper list` (celulares pareados) e
+`trackpad-helper forget <nome>`.
+
+### Como funciona
+
+O app faz os gestos igual ao modo Bluetooth e manda os mesmos relatórios por UDP. O
+programa traduz para eventos do Linux, com rolagem em alta resolução
+(`REL_WHEEL_HI_RES`). Mudanças de botão e de tecla vão duplicadas e o app manda o
+estado atual uma vez por segundo, então um pacote perdido não deixa botão preso. Se o
+celular some por 5 segundos, o programa solta tudo.
+
+No Hyprland, os dispositivos aparecem em `hyprctl devices` como
+`trackpad-wi-fi-mouse` e `trackpad-wi-fi-keyboard`; dá para ajustar só eles num bloco
+`device { ... }` (veja abaixo).
+
+O plano para um modo "touchpad nativo" (gestos do próprio sistema) está em
+`docs/plano-precision-touchpad.md`.
 
 ## Parear no Windows
 
@@ -91,15 +171,15 @@ correspondente, se quiser.
 
 ## Ponteiro lento ou rolagem estranha no Linux
 
-O app manda movimento relativo, como qualquer mouse. Quem decide a velocidade final é o
-libinput (e o compositor).
+O app manda movimento relativo, como qualquer mouse (nos dois modos). Quem decide a
+velocidade final é o libinput (e o compositor).
 
 **Ponteiro lento ou rápido demais**: ajuste primeiro a velocidade no app
 (Configurações > Ponteiro). Se ainda estiver ruim, mude a aceleração do libinput só para
 esse dispositivo. No Hyprland:
 
 ```sh
-hyprctl devices     # o mouse aparece com o nome do celular
+hyprctl devices     # Bluetooth: nome do celular; Wi-Fi: trackpad-wi-fi-mouse
 ```
 
 ```ini
@@ -156,10 +236,17 @@ app/src/main/java/app/trackpad/
     hid/           descritor HID, montagem dos relatórios, agregador com taxa fixa
     shortcuts/     perfis e atalhos dos gestos de três dedos
     engine/        liga gestos, preferências e relatórios
-  bt/              BluetoothHidDevice, serviço em primeiro plano, vibração
+    net/           protocolo do modo Wi-Fi: pareamento, pacotes, cliente UDP
+  bt/              BluetoothHidDevice, envio em taxa fixa, serviço, vibração
+  net/             modo Wi-Fi: descoberta, pareamento e sessão no Android
   data/            preferências (DataStore)
   ui/              telas em Compose
+linux/             trackpad-helper (Python, só biblioteca padrão), serviço e instalador
+docs/              planos para versões futuras
 ```
+
+O teste `NetEndToEndTest` roda o `trackpad-helper` de verdade (em `--dry-run`) e
+conversa com ele pelo cliente Kotlin: pareamento, conexão, relatórios, ping e saída.
 
 ## Descritor HID
 

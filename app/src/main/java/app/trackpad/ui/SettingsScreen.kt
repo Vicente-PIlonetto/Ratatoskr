@@ -217,11 +217,12 @@ private fun AboutSection() {
     SectionTitle("Sobre")
     InfoRow("Versão", "${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_COMMIT})")
     InfoRow("Fonte", "Inter, SIL Open Font License 1.1")
-    InfoRow("Funcionamento", "Mouse Bluetooth (HID), sem programa no computador")
+    InfoRow("Bluetooth", "Mouse Bluetooth (HID), sem programa no computador")
+    InfoRow("Wi-Fi", "Com o trackpad-helper no computador (Linux)")
 }
 
 @Composable
-fun DiagnosticsScreen(state: app.trackpad.bt.HidState, onBack: () -> Unit) {
+fun DiagnosticsScreen(state: app.trackpad.bt.HidState, netState: app.trackpad.net.NetState, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Palette.Pad).padding(horizontal = 28.dp, vertical = 20.dp)
             .verticalScroll(rememberScrollState()),
@@ -234,5 +235,7 @@ fun DiagnosticsScreen(state: app.trackpad.bt.HidState, onBack: () -> Unit) {
         Text(Diagnostics.verdict(state), style = Type.body.copy(color = Diagnostics.verdictColor(state)))
         Spacer(Modifier.height(12.dp))
         Diagnostics.rows(state).forEach { (k, v) -> InfoRow(k, v) }
+        SectionTitle("Wi-Fi")
+        Diagnostics.netRows(netState).forEach { (k, v) -> InfoRow(k, v) }
     }
 }

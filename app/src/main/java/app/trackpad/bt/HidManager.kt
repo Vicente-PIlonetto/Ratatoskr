@@ -17,16 +17,12 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import app.trackpad.core.engine.TrackpadEngine
-import app.trackpad.core.gesture.SwipeDirection
 import app.trackpad.core.hid.HidDescriptor
 import app.trackpad.core.hid.HidReports
-import app.trackpad.core.hid.KeyCombo
 import app.trackpad.core.hid.ReportAggregator
-import app.trackpad.core.shortcuts.ShortcutMapper
 import app.trackpad.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,7 +31,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executor
-import java.util.concurrent.locks.LockSupport
 
 enum class Support { CHECKING, SUPPORTED, UNSUPPORTED, NO_BLUETOOTH }
 enum class Link { IDLE, CONNECTING, CONNECTED, RECONNECTING }
@@ -71,6 +66,10 @@ class HidManager(
     private val settings: SettingsRepository,
     private val haptics: Haptics,
     private val scope: CoroutineScope,
+    private val aggregator: ReportAggregator,
+    private val engine: TrackpadEngine,
+    /** Chamado antes de conectar, para desligar o modo Wi-Fi. */
+    private val onBeforeConnect: () -> Unit,
 ) {
     private val main = Handler(Looper.getMainLooper())
     private val mainExecutor = Executor { main.post(it) }
@@ -86,17 +85,31 @@ class HidManager(
     private var userDisconnect = false
     private var reconnectAttempts = 0
     private var pairingUntil = 0L
-    private var sender: Sender? = null
+    private val pump = ReportPump(
+        engine, aggregator,
+        rateHz = { settings.settings.value.reportRateHz },
+        sink = { reports ->
+            val h = hid
+            val dev = host
+            if (h == null || dev == null) reports.size
+            else reports.count { r -> !(try { h.sendReport(dev, r.id, r.data) } catch (e: Exception) { false }) }
+        },
+        onStats = { sent, failed ->
+            _state.update {
+                it.copy(
+                    reportsPerSecond = sent,
+                    lastError = if (failed > 0) "$failed relatórios não foram enviados no último segundo." else it.lastError,
+                )
+            }
+        },
+    )
+
+    /** Chave do computador conectado, para escolher o perfil de atalhos. */
+    val connectedKey: String? get() = host?.address
 
     private val _state = MutableStateFlow(HidState())
     val state: StateFlow<HidState> = _state.asStateFlow()
 
-    val aggregator = ReportAggregator()
-    val engine = TrackpadEngine(aggregator, ::shortcutFor, haptics::onFeedback)
-
-    init {
-        scope.launch { settings.flow.collect { engine.settings = it.engineSettings() } }
-    }
 
     // ------------------------------------------------------------------ início
 
@@ -144,7 +157,6 @@ class HidManager(
             stopSender()
             main.removeCallbacks(reconnectRunnable)
             host = null
-            ConnectionService.hide(context)
             hid?.let { adapter?.closeProfileProxy(BluetoothProfile.HID_DEVICE, it) }
             hid = null
             proxyRequested = false
@@ -295,8 +307,7 @@ class HidManager(
             )
         }
         settings.setLastDevice(device.address)
-        startSender(device)
-        ConnectionService.show(context, "Conectado a ${device.toPc().name}")
+        startSender()
         haptics.connection()
     }
 
@@ -319,10 +330,7 @@ class HidManager(
                     it.copy(link = Link.IDLE, message = "Não foi possível conectar a ${device.toPc().name}.")
                 }
             }
-            wasHost -> {
-                _state.update { it.copy(link = Link.IDLE, message = null) }
-                ConnectionService.hide(context)
-            }
+            wasHost -> _state.update { it.copy(link = Link.IDLE, message = null) }
         }
     }
 
@@ -331,6 +339,7 @@ class HidManager(
     fun connect(address: String) {
         val h = hid ?: return
         val dev = adapter?.getRemoteDevice(address) ?: return
+        onBeforeConnect()
         main.removeCallbacks(reconnectRunnable)
         userDisconnect = false
         target = dev
@@ -379,14 +388,16 @@ class HidManager(
         }
         target = null
         _state.update { it.copy(link = Link.IDLE, message = null) }
-        ConnectionService.hide(context)
+    }
+
+    /** Desconecta só se houver algo do Bluetooth ativo ou em andamento. */
+    fun disconnectIfActive() {
+        if (_state.value.link != Link.IDLE || host != null) disconnect()
     }
 
     private fun startReconnect() {
         reconnectAttempts = 0
-        val name = target?.toPc()?.name ?: ""
         _state.update { it.copy(link = Link.RECONNECTING, message = "Conexão perdida. Tentando reconectar.") }
-        ConnectionService.show(context, "Tentando reconectar a $name")
         main.removeCallbacks(reconnectRunnable)
         main.postDelayed(reconnectRunnable, 1500)
     }
@@ -397,7 +408,6 @@ class HidManager(
             if (dev == null || host != null || _state.value.link != Link.RECONNECTING) return
             if (++reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
                 _state.update { it.copy(link = Link.IDLE, message = "Não foi possível reconectar.") }
-                ConnectionService.hide(context)
                 return
             }
             hid?.connect(dev)
@@ -430,11 +440,6 @@ class HidManager(
         return PcDevice(address, n?.takeIf { it.isNotBlank() } ?: address)
     }
 
-    private fun shortcutFor(direction: SwipeDirection): KeyCombo? {
-        val s = settings.settings.value
-        return ShortcutMapper.comboFor(s.profileFor(host?.address), direction, s.shortcuts)
-    }
-
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             when (intent.action) {
@@ -460,53 +465,11 @@ class HidManager(
 
     // ------------------------------------------------------------------ envio
 
-    private fun startSender(device: BluetoothDevice) {
-        stopSender()
-        sender = Sender(device).also { it.start() }
-    }
+    private fun startSender() = pump.start()
 
     private fun stopSender() {
-        sender?.running = false
-        sender = null
+        pump.stop()
         _state.update { it.copy(reportsPerSecond = 0) }
-    }
-
-    private inner class Sender(private val device: BluetoothDevice) : Thread("hid-sender") {
-        @Volatile var running = true
-
-        override fun run() {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
-            var last = System.nanoTime()
-            var next = last
-            var windowStart = last
-            var sent = 0
-            var failed = 0
-            while (running) {
-                val now = System.nanoTime()
-                engine.tick((now - last) / 1_000_000f)
-                last = now
-                val h = hid ?: break
-                for (r in aggregator.nextReports()) {
-                    val ok = try { h.sendReport(device, r.id, r.data) } catch (e: Exception) { false }
-                    if (ok) sent++ else failed++
-                }
-                if (now - windowStart >= 1_000_000_000L) {
-                    val rate = sent
-                    val fails = failed
-                    _state.update {
-                        it.copy(
-                            reportsPerSecond = rate,
-                            lastError = if (fails > 0) "$fails relatórios não foram enviados no último segundo." else it.lastError,
-                        )
-                    }
-                    sent = 0; failed = 0; windowStart = now
-                }
-                val hz = settings.settings.value.reportRateHz.coerceIn(30, 250)
-                next += 1_000_000_000L / hz
-                val wait = next - System.nanoTime()
-                if (wait > 0) LockSupport.parkNanos(wait) else next = System.nanoTime()
-            }
-        }
     }
 
     private companion object {

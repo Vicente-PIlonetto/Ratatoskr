@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import app.trackpad.bt.HidState
 import app.trackpad.bt.Link
 import app.trackpad.bt.Support
+import app.trackpad.net.NetState
 
 object Diagnostics {
     private const val CAN = "Este celular pode funcionar como mouse Bluetooth."
@@ -39,13 +40,26 @@ object Diagnostics {
             Link.RECONNECTING -> "Reconectando a ${s.device?.name}"
             Link.IDLE -> "Nenhum"
         },
-        "Relatórios por segundo" to s.reportsPerSecond.toString(),
+        "Relatórios por segundo (Bluetooth)" to s.reportsPerSecond.toString(),
         "Rolagem suave" to when {
             s.link != Link.CONNECTED -> "-"
             s.verticalHiRes && s.horizontalHiRes -> "Ativa"
             s.verticalHiRes -> "Ativa só na vertical"
             else -> "Inativa (o computador não ativou o multiplicador)"
         },
-        "Último erro" to (s.lastError ?: "Nenhum"),
+        "Último erro (Bluetooth)" to (s.lastError ?: "Nenhum"),
+    )
+
+    fun netRows(n: NetState): List<Pair<String, String>> = listOf(
+        "Wi-Fi: computador" to when (n.link) {
+            Link.CONNECTED -> n.computer?.name ?: "-"
+            Link.CONNECTING -> "Conectando a ${n.computer?.name}"
+            Link.RECONNECTING -> "Reconectando a ${n.computer?.name}"
+            Link.IDLE -> "Nenhum"
+        },
+        "Wi-Fi: endereço" to (n.host?.takeIf { n.link != Link.IDLE } ?: "-"),
+        "Wi-Fi: latência" to (n.rttMs?.let { "$it ms" } ?: "-"),
+        "Wi-Fi: relatórios por segundo" to n.reportsPerSecond.toString(),
+        "Wi-Fi: computadores encontrados" to n.discovered.size.toString(),
     )
 }

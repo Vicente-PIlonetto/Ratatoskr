@@ -7,6 +7,11 @@ import app.trackpad.core.shortcuts.Profile
 import app.trackpad.core.shortcuts.ShortcutSuggestions
 import app.trackpad.core.shortcuts.SwipeMap
 
+/** Computador pareado pelo modo Wi-Fi (trackpad-helper). [key] em hexadecimal. */
+data class NetComputer(val id: String, val name: String, val host: String, val port: Int, val key: String) {
+    val deviceKey: String get() = "net:$id"
+}
+
 enum class VibrationStrength(val label: String) { WEAK("Fraca"), MEDIUM("Média"), STRONG("Forte") }
 
 data class Settings(
@@ -46,6 +51,9 @@ data class Settings(
     // Conexão
     val lastDevice: String? = null,
     val deviceProfiles: Map<String, Profile> = emptyMap(),
+    // Wi-Fi
+    val phoneId: String? = null,
+    val netComputers: List<NetComputer> = emptyList(),
 ) {
     fun profileFor(address: String?): Profile = address?.let { deviceProfiles[it] } ?: Profile.LINUX
 

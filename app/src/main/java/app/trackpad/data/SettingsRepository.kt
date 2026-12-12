@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("settings")
 
@@ -54,6 +56,8 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
         val reportRate = intPreferencesKey("report_rate")
         val lastDevice = stringPreferencesKey("last_device")
         val deviceProfiles = stringSetPreferencesKey("device_profiles")
+        val phoneId = stringPreferencesKey("phone_id")
+        val netComputers = stringSetPreferencesKey("net_computers")
         fun shortcut(p: Profile, d: SwipeDirection) = stringPreferencesKey("sc_${p.name}_${d.name}")
     }
 
@@ -103,7 +107,33 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
             reportRateHz = p[K.reportRate] ?: d.reportRateHz,
             lastDevice = p[K.lastDevice],
             deviceProfiles = profiles,
+            phoneId = p[K.phoneId],
+            netComputers = p[K.netComputers].orEmpty().mapNotNull(::decodeComputer).sortedBy { it.name.lowercase() },
         )
+    }
+
+    private fun encodeComputer(c: NetComputer) =
+        listOf(c.id, URLEncoder.encode(c.name, "UTF-8"), c.host, c.port.toString(), c.key).joinToString("|")
+
+    private fun decodeComputer(s: String): NetComputer? {
+        val f = s.split('|')
+        if (f.size != 5) return null
+        return NetComputer(f[0], URLDecoder.decode(f[1], "UTF-8"), f[2], f[3].toIntOrNull() ?: return null, f[4])
+    }
+
+    private fun editComputers(block: (List<NetComputer>) -> List<NetComputer>) = edit { prefs ->
+        val list = prefs[K.netComputers].orEmpty().mapNotNull(::decodeComputer)
+        prefs[K.netComputers] = block(list).map(::encodeComputer).toSet()
+    }
+
+    fun setPhoneId(id: String) = edit { it[K.phoneId] = id }
+
+    fun saveNetComputer(c: NetComputer) = editComputers { list -> list.filterNot { it.id == c.id } + c }
+
+    fun removeNetComputer(id: String) = editComputers { list -> list.filterNot { it.id == id } }
+
+    fun updateNetHost(id: String, host: String, port: Int) = editComputers { list ->
+        list.map { if (it.id == id) it.copy(host = host, port = port) else it }
     }
 
     private fun edit(block: (MutablePreferences) -> Unit) {
