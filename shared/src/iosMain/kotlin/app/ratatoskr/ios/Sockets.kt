@@ -6,24 +6,20 @@ import app.ratatoskr.core.net.Endpoint
 import app.ratatoskr.core.net.PacketTransport
 import app.ratatoskr.core.net.StreamTransport
 import app.ratatoskr.core.startThread
-import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.MemScope
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
-import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
 import kotlinx.cinterop.sizeOf
-import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.posix.AF_INET
 import platform.posix.INADDR_ANY
-import platform.posix.INET_ADDRSTRLEN
 import platform.posix.IPPROTO_UDP
 import platform.posix.SHUT_RDWR
 import platform.posix.SOCK_DGRAM
@@ -34,8 +30,6 @@ import platform.posix.SO_RCVTIMEO
 import platform.posix.SO_REUSEADDR
 import platform.posix.accept
 import platform.posix.bind
-import platform.posix.inet_ntop
-import platform.posix.inet_pton
 import platform.posix.listen
 import platform.posix.memset
 import platform.posix.recv
@@ -53,13 +47,22 @@ import kotlin.concurrent.Volatile
 
 private fun swap16(v: Int): Int = ((v and 0xFF) shl 8) or ((v shr 8) and 0xFF)
 
+// in_addr guarda os 4 bytes na ordem da rede; no ARM (little-endian) o primeiro byte é o menos significativo.
+internal fun ipToInAddr(ip: String): UInt {
+    val p = ip.split('.').map { it.toUInt() }
+    require(p.size == 4)
+    return p[0] or (p[1] shl 8) or (p[2] shl 16) or (p[3] shl 24)
+}
+
+internal fun inAddrToIp(v: UInt): String = (0..3).joinToString(".") { ((v shr (8 * it)) and 0xFFu).toString() }
+
 private fun MemScope.address(host: String?, port: Int): sockaddr_in {
     val a = alloc<sockaddr_in>()
     memset(a.ptr, 0, sizeOf<sockaddr_in>().convert())
     a.sin_len = sizeOf<sockaddr_in>().convert()
     a.sin_family = AF_INET.convert()
     a.sin_port = swap16(port).convert()
-    if (host == null) a.sin_addr.s_addr = INADDR_ANY.convert() else inet_pton(AF_INET, host, a.sin_addr.ptr)
+    a.sin_addr.s_addr = if (host == null) INADDR_ANY.convert() else ipToInAddr(host)
     return a
 }
 
@@ -102,13 +105,11 @@ class IosUdpTransport : PacketTransport {
         memScoped {
             val from = alloc<sockaddr_in>()
             val len = alloc<socklen_tVar>()
-            val text = allocArray<ByteVar>(INET_ADDRSTRLEN)
             while (!closed) {
                 len.value = sizeOf<sockaddr_in>().convert()
                 val n = buf.usePinned { p -> recvfrom(fd, p.addressOf(0), buf.size.convert(), 0, from.ptr.reinterpret(), len.ptr) }.toInt()
                 if (n <= 0) continue
-                inet_ntop(AF_INET, from.sin_addr.ptr, text, INET_ADDRSTRLEN.convert())
-                onPacket(buf.copyOf(n), Endpoint.Udp(text.toKString(), swap16(from.sin_port.toInt())))
+                onPacket(buf.copyOf(n), Endpoint.Udp(inAddrToIp(from.sin_addr.s_addr), swap16(from.sin_port.toInt())))
             }
         }
     }

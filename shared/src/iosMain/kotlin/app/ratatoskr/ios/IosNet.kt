@@ -7,29 +7,24 @@ import app.ratatoskr.core.net.NetProtocol
 import app.ratatoskr.core.net.PacketTransport
 import app.ratatoskr.net.NetManager
 import app.ratatoskr.net.NetPlatform
-import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointerVar
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.alloc
-import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.reinterpret
-import kotlinx.cinterop.toKString
+import kotlinx.cinterop.sizeOf
 import kotlinx.cinterop.value
 import platform.UIKit.UIDevice
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import platform.posix.AF_INET
-import platform.posix.INET_ADDRSTRLEN
 import platform.posix.addrinfo
 import platform.posix.freeaddrinfo
 import platform.posix.getaddrinfo
-import platform.posix.inet_ntop
 import platform.posix.memset
-import platform.posix.sizeof
 import platform.posix.sockaddr_in
 
 /** A parte iPad da conexão: Bonjour na rede e o cabo pelo usbmuxd. */
@@ -56,14 +51,13 @@ class IosNet : NetPlatform {
 
     override fun resolve(host: String): String? = memScoped {
         val hints = alloc<addrinfo>()
-        memset(hints.ptr, 0, sizeof<addrinfo>().convert())
+        memset(hints.ptr, 0, sizeOf<addrinfo>().convert())
         hints.ai_family = AF_INET
         val res = alloc<CPointerVar<addrinfo>>()
         if (getaddrinfo(host, null, hints.ptr, res.ptr) != 0) return@memScoped null
         val first = res.value ?: return@memScoped null
         val sa = first.pointed.ai_addr?.reinterpret<sockaddr_in>()
-        val text = allocArray<ByteVar>(INET_ADDRSTRLEN)
-        val out = sa?.let { inet_ntop(AF_INET, it.pointed.sin_addr.ptr, text, INET_ADDRSTRLEN.convert())?.toKString() }
+        val out = sa?.let { inAddrToIp(it.pointed.sin_addr.s_addr) }
         freeaddrinfo(first)
         out
     }
