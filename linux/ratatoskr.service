@@ -1,5 +1,5 @@
 [Unit]
-Description=Ratatoskr: trackpad do celular (cabo USB e Wi-Fi)
+Description=Ratatoskr: phone trackpad (USB cable and Wi-Fi)
 After=graphical-session.target
 
 [Service]

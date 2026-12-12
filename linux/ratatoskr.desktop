@@ -1,7 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Ratatoskr
-Comment=Trackpad do celular: estado, pareamento e verificações
+Comment=Phone trackpad: status, pairing and checks
+Comment[pt_BR]=Trackpad do celular: estado, pareamento e verificações
 Exec=@LAUNCHER@ gui
 Icon=ratatoskr
 Terminal=false
