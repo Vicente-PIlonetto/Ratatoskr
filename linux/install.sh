@@ -3,6 +3,9 @@
 set -e
 dir=$(cd "$(dirname "$0")" && pwd)
 install -Dm755 "$dir/trackpad-helper" "$HOME/.local/bin/trackpad-helper"
+mkdir -p "$HOME/.local/share/applications"
+sed -e "s|@TERMINAL@|$(command -v "${TERMINAL:-kitty}")|" -e "s|@HELPER@|$HOME/.local/bin/trackpad-helper|" \
+    "$dir/trackpad-pair.desktop" > "$HOME/.local/share/applications/trackpad-pair.desktop"
 install -Dm644 "$dir/trackpad-helper.service" "$HOME/.config/systemd/user/trackpad-helper.service"
 systemctl --user daemon-reload
 systemctl --user enable --now trackpad-helper.service

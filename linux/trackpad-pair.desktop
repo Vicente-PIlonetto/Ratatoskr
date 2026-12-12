@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Parear celular (Trackpad)
+Comment=Pareia um celular com o trackpad-helper
+Exec=@TERMINAL@ --hold @HELPER@ pair
+Icon=input-touchpad
+Terminal=false
+Categories=Utility;

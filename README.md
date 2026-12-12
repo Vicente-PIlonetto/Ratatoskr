@@ -85,7 +85,8 @@ journalctl --user -u trackpad-helper -f
 
 ### 4. Parear
 
-1. No computador: `trackpad-helper pair` (fica esperando o celular).
+1. No computador: abra "Parear celular (Trackpad)" no menu de apps (abre o terminal
+   com o comando) ou rode `trackpad-helper pair`. Ele fica esperando o celular.
 2. No celular: o computador aparece na lista como "não pareado". Toque em **Parear**.
 3. Os dois mostram um código de 6 dígitos. Se forem iguais, responda `s` no terminal e
    toque em **Os códigos são iguais** no celular.
