@@ -1,5 +1,7 @@
 package app.ratatoskr.core.hid
 
+import app.ratatoskr.core.Lock
+import app.ratatoskr.core.withLock
 import app.ratatoskr.core.gesture.MouseButton
 
 /**
@@ -10,7 +12,7 @@ import app.ratatoskr.core.gesture.MouseButton
  * Seguro para uso de várias threads.
  */
 class ReportAggregator {
-    private val lock = Any()
+    private val lock = Lock()
     private var buttons = 0
     private var accX = 0f
     private var accY = 0f
@@ -18,25 +20,25 @@ class ReportAggregator {
     private var accPan = 0f
     private val queue = ArrayDeque<Pair<HidReport, Boolean>>() // relatório, encerra o ciclo
 
-    @Volatile var verticalHiRes = false
-    @Volatile var horizontalHiRes = false
+    @kotlin.concurrent.Volatile var verticalHiRes = false
+    @kotlin.concurrent.Volatile var horizontalHiRes = false
 
-    val heldButtons: Int get() = synchronized(lock) { buttons }
+    val heldButtons: Int get() = lock.withLock { buttons }
 
-    fun addMotion(dx: Float, dy: Float) = synchronized(lock) {
+    fun addMotion(dx: Float, dy: Float) = lock.withLock {
         accX += dx
         accY += dy
     }
 
     /** Rolagem em "cliques" de roda (1 = um degrau). Positivo: para cima / para a direita. */
-    fun addScroll(verticalDetents: Float, horizontalDetents: Float) = synchronized(lock) {
+    fun addScroll(verticalDetents: Float, horizontalDetents: Float) = lock.withLock {
         accWheel += verticalDetents * (if (verticalHiRes) HidDescriptor.WHEEL_MULTIPLIER else 1)
         accPan += horizontalDetents * (if (horizontalHiRes) HidDescriptor.WHEEL_MULTIPLIER else 1)
     }
 
-    fun setButton(button: MouseButton, down: Boolean) = synchronized(lock) {
+    fun setButton(button: MouseButton, down: Boolean) = lock.withLock {
         val next = if (down) buttons or button.mask else buttons and button.mask.inv()
-        if (next == buttons) return@synchronized
+        if (next == buttons) return@withLock
         seal()
         buttons = next
         queue.addLast(HidReports.mouse(buttons, 0, 0, 0, 0) to true)
@@ -47,29 +49,29 @@ class ReportAggregator {
         setButton(button, false)
     }
 
-    fun keyboard(report: HidReport) = synchronized(lock) {
+    fun keyboard(report: HidReport) = lock.withLock {
         seal()
         queue.addLast(report to true)
     }
 
-    fun combo(combo: KeyCombo) = synchronized(lock) {
+    fun combo(combo: KeyCombo) = lock.withLock {
         seal()
         combo.reports().forEach { queue.addLast(it to true) }
     }
 
     /** Relatórios a enviar neste ciclo, na ordem. */
-    fun nextReports(): List<HidReport> = synchronized(lock) {
+    fun nextReports(): List<HidReport> = lock.withLock {
         val out = ArrayList<HidReport>(2)
         while (queue.isNotEmpty()) {
             val (report, barrier) = queue.removeFirst()
             out += report
-            if (barrier) return@synchronized out
+            if (barrier) return@withLock out
         }
         takeMotion()?.let { out += it }
         out
     }
 
-    fun reset() = synchronized(lock) {
+    fun reset() = lock.withLock {
         buttons = 0
         accX = 0f; accY = 0f; accWheel = 0f; accPan = 0f
         queue.clear()

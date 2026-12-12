@@ -56,6 +56,6 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(project(":shared"))
 
-    testImplementation(libs.junit)
 }

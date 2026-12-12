@@ -6,7 +6,8 @@ import app.ratatoskr.core.hid.KeyCombo
 import app.ratatoskr.core.net.Endpoint
 import app.ratatoskr.core.net.NetClient
 import app.ratatoskr.core.net.NetProtocol
-import app.ratatoskr.core.net.StreamTransport
+import app.ratatoskr.core.net.UdpTransport
+import app.ratatoskr.core.net.streamTransport
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -81,11 +82,11 @@ class NetEndToEndTest {
         start("--config", config, "run", "--port", "$udpPort", "--cable-port", "$cablePort",
             "--dry-run", "--auto-accept-pairing", "--no-gui", "--no-usb", "--no-control")
         assertTrue(waitFor { output.any { it.startsWith("Listening") } })
-        val pc = Endpoint.Udp(InetSocketAddress(localhost, udpPort))
+        val pc = Endpoint.Udp("127.0.0.1", udpPort)
 
         // ---------- Wi-Fi (UDP)
         val wifi = Recorder()
-        wifi.client = NetClient(phoneId, wifi)
+        wifi.client = NetClient(phoneId, wifi, UdpTransport())
         wifi.client.discover(listOf(pc))
         assertTrue(waitFor { wifi.announce != null })
 
@@ -118,7 +119,7 @@ class NetEndToEndTest {
         sock.connect(InetSocketAddress(localhost, cablePort), 2000)
         val closed = CountDownLatch(1)
         val cable = Recorder()
-        cable.client = NetClient(phoneId, cable, StreamTransport(sock.getInputStream(), sock.getOutputStream(), sock::close) { closed.countDown() })
+        cable.client = NetClient(phoneId, cable, streamTransport(sock.getInputStream(), sock.getOutputStream(), sock::close) { closed.countDown() })
         cable.client.discover(listOf(Endpoint.Cable))
         assertTrue(waitFor { cable.announce != null })
         assertEquals(wifi.announce!!.pcId.toList(), cable.announce!!.pcId.toList())

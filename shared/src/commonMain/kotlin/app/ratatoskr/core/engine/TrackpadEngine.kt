@@ -1,5 +1,7 @@
 package app.ratatoskr.core.engine
 
+import app.ratatoskr.core.Lock
+import app.ratatoskr.core.withLock
 import app.ratatoskr.core.gesture.AccelerationCurve
 import app.ratatoskr.core.gesture.GestureEvent
 import app.ratatoskr.core.gesture.MouseButton
@@ -31,15 +33,15 @@ class TrackpadEngine(
     private val shortcut: (SwipeDirection) -> KeyCombo?,
     private val feedback: (Feedback) -> Unit = {},
 ) {
-    @Volatile var settings = EngineSettings()
+    @kotlin.concurrent.Volatile var settings = EngineSettings()
         set(value) {
             field = value
             curve = AccelerationCurve(value.pointerSpeed, value.pointerAcceleration)
         }
 
-    @Volatile private var curve = AccelerationCurve(settings.pointerSpeed, settings.pointerAcceleration)
+    @kotlin.concurrent.Volatile private var curve = AccelerationCurve(settings.pointerSpeed, settings.pointerAcceleration)
     private val inertia = ScrollInertia()
-    private val inertiaLock = Any()
+    private val inertiaLock = Lock()
     private var zoomAccumulator = 0f
     private var pinching = false
 
@@ -50,7 +52,7 @@ class TrackpadEngine(
 
     fun handle(event: GestureEvent) {
         when (event) {
-            GestureEvent.TouchStart -> synchronized(inertiaLock) { inertia.stop() }
+            GestureEvent.TouchStart -> inertiaLock.withLock { inertia.stop() }
             is GestureEvent.Move -> {
                 val (x, y) = curve.apply(event.dx, event.dy, event.dtMs)
                 out.addMotion(x, y)
@@ -73,7 +75,7 @@ class TrackpadEngine(
                 out.setButton(MouseButton.LEFT, false)
                 feedback(Feedback.DRAG_END)
             }
-            GestureEvent.ScrollStart -> synchronized(inertiaLock) { inertia.stop() }
+            GestureEvent.ScrollStart -> inertiaLock.withLock { inertia.stop() }
             is GestureEvent.Scroll -> {
                 val (v, h) = toDetents(event.dx, event.dy)
                 out.addScroll(v, h)
@@ -81,7 +83,7 @@ class TrackpadEngine(
             is GestureEvent.ScrollEnd -> if (settings.inertia) {
                 val (v, h) = toDetents(event.vx, event.vy)
                 if (kotlin.math.hypot(v, h) > MIN_FLING_DETENTS_PER_S) {
-                    synchronized(inertiaLock) { inertia.start(h, v) }
+                    inertiaLock.withLock { inertia.start(h, v) }
                 }
             }
             GestureEvent.PinchStart -> {
@@ -117,14 +119,14 @@ class TrackpadEngine(
 
     /** Chamado a cada ciclo de envio, para a inércia da rolagem. */
     fun tick(dtMs: Float) {
-        val (h, v) = synchronized(inertiaLock) {
+        val (h, v) = inertiaLock.withLock {
             if (!inertia.active) return
             inertia.step(dtMs)
         }
         out.addScroll(v, h)
     }
 
-    fun stopInertia() = synchronized(inertiaLock) { inertia.stop() }
+    fun stopInertia() = inertiaLock.withLock { inertia.stop() }
 
     /** Converte deslocamento do dedo (dp) em degraus de roda (vertical, horizontal) com o sinal HID. */
     fun toDetents(dx: Float, dy: Float): Pair<Float, Float> {

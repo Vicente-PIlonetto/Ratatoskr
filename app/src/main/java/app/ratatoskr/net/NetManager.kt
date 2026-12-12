@@ -30,6 +30,7 @@ import app.ratatoskr.core.net.Endpoint
 import app.ratatoskr.core.net.NetClient
 import app.ratatoskr.core.net.NetProtocol
 import app.ratatoskr.core.net.StreamTransport
+import app.ratatoskr.core.net.streamTransport
 import app.ratatoskr.core.net.UdpTransport
 import app.ratatoskr.core.net.hexToBytes
 import app.ratatoskr.core.net.toHex
@@ -113,7 +114,7 @@ class NetManager(
     private var reconnectAttempts = 0
     @Volatile private var lastKeyboard = ByteArray(8)
     @Volatile private var activeClient: NetClient? = null
-    private val manualTargets = mutableSetOf<InetSocketAddress>()
+    private val manualTargets = mutableSetOf<Endpoint.Udp>()
 
     private val _state = MutableStateFlow(NetState())
     val state: StateFlow<NetState> = _state.asStateFlow()
@@ -183,12 +184,12 @@ class NetManager(
             else if (_state.value.cable?.pcId == null) cable?.discover(listOf(Endpoint.Cable))
             if (_state.value.link != Link.CONNECTED || activeRoute != Route.WIFI) {
                 val targets = mutableListOf<Endpoint>()
-                broadcastAddresses().forEach { targets += Endpoint.Udp(InetSocketAddress(it, NetProtocol.DATA_PORT)) }
+                broadcastAddresses().forEach { targets += udpEndpoint(it, NetProtocol.DATA_PORT) }
                 settings.settings.value.netComputers.filter { it.host.isNotBlank() }.forEach { saved ->
                     runCatching { InetAddress.getByName(saved.host) }.getOrNull()
-                        ?.let { targets += Endpoint.Udp(InetSocketAddress(it, saved.port)) }
+                        ?.let { targets += udpEndpoint(it, saved.port) }
                 }
-                manualTargets.forEach { targets += Endpoint.Udp(it) }
+                targets += manualTargets
                 c.discover(targets)
                 val now = SystemClock.elapsedRealtime()
                 _state.update { st -> st.copy(discovered = st.discovered.filter { now - it.seenAt < 8000 }) }
@@ -225,10 +226,10 @@ class NetManager(
                 _state.update { it.copy(message = context.getString(R.string.address_not_found)) }
                 return@launch
             }
-            val target = InetSocketAddress(addr, port)
+            val target = udpEndpoint(addr, port)
             manualTargets += target
             _state.update { it.copy(message = null) }
-            udp?.discover(listOf(Endpoint.Udp(target)))
+            udp?.discover(listOf(target))
         }
     }
 
@@ -251,7 +252,7 @@ class NetManager(
             main.post {
                 probing = false
                 if (ok && cable == null) {
-                    attachStream(id, "adb", StreamTransport(sock.getInputStream(), sock.getOutputStream(), sock::close) {
+                    attachStream(id, "adb", streamTransport(sock.getInputStream(), sock.getOutputStream(), sock::close) {
                         main.post { onCableClosed("adb") }
                     })
                 } else if (ok) {
@@ -270,7 +271,7 @@ class NetManager(
         val pfd: ParcelFileDescriptor = try { usb.openAccessory(acc) } catch (e: Exception) { null } ?: return
         cable?.close()
         val fd = pfd.fileDescriptor
-        attachStream(id, KIND_ACCESSORY, StreamTransport(FileInputStream(fd), FileOutputStream(fd), pfd::close) {
+        attachStream(id, KIND_ACCESSORY, streamTransport(FileInputStream(fd), FileOutputStream(fd), pfd::close) {
             main.post { onCableClosed(KIND_ACCESSORY) }
         })
     }
@@ -388,7 +389,7 @@ class NetManager(
                 }
             }
             Route.WIFI -> {
-                val host = (from as? Endpoint.Udp)?.address?.address?.hostAddress ?: return
+                val host = (from as? Endpoint.Udp)?.host ?: return
                 val d = Discovered(id, a.name, host, a.port, a.btAddress, SystemClock.elapsedRealtime())
                 _state.update { st -> st.copy(discovered = st.discovered.filterNot { it.id == id } + d) }
                 if (saved != null && (saved.host != host || saved.port != a.port || (a.btAddress != null && saved.btAddress != a.btAddress))) {
@@ -414,7 +415,7 @@ class NetManager(
         } else {
             val d = st.discovered.firstOrNull { it.id == id } ?: return
             client = udp ?: return
-            to = Endpoint.Udp(InetSocketAddress(InetAddress.getByName(d.host), d.port))
+            to = Endpoint.Udp(d.host, d.port)
             name = d.name
             pairingTarget = d
         }
@@ -438,8 +439,8 @@ class NetManager(
     private fun handlePaired(id: String, name: String, keyHex: String, from: Endpoint) {
         val st = _state.value
         val d = st.discovered.firstOrNull { it.id == id }
-        val host = (from as? Endpoint.Udp)?.address?.address?.hostAddress ?: d?.host ?: ""
-        val port = (from as? Endpoint.Udp)?.address?.port ?: d?.port ?: NetProtocol.DATA_PORT
+        val host = (from as? Endpoint.Udp)?.host ?: d?.host ?: ""
+        val port = (from as? Endpoint.Udp)?.port ?: d?.port ?: NetProtocol.DATA_PORT
         val bt = st.cable?.takeIf { it.pcId == id }?.btAddress ?: d?.btAddress
         val c = NetComputer(id, name, host, port, keyHex, bt)
         settings.saveNetComputer(c)
@@ -472,7 +473,7 @@ class NetManager(
                 _state.update { it.copy(link = Link.IDLE, message = context.getString(R.string.not_on_network, c.name)) }
                 return
             }
-            Endpoint.Udp(InetSocketAddress(addr, c.port))
+            udpEndpoint(addr, c.port)
         }
         onBeforeConnect()
         main.removeCallbacks(reconnectRunnable)
@@ -484,7 +485,7 @@ class NetManager(
         _state.update {
             it.copy(
                 link = Link.CONNECTING, computer = PcDevice(c.deviceKey, c.name), route = route,
-                host = (endpoint as? Endpoint.Udp)?.address?.address?.hostAddress, message = null, rttMs = null,
+                host = (endpoint as? Endpoint.Udp)?.host, message = null, rttMs = null,
             )
         }
         client.connect(endpoint, c.key.hexToBytes())
@@ -566,7 +567,7 @@ class NetManager(
                 main.postDelayed(reconnectRunnableRef(), 2000)
                 return@Runnable
             }
-            Endpoint.Udp(InetSocketAddress(addr, c.port))
+            udpEndpoint(addr, c.port)
         }
         _state.update { it.copy(route = route) }
         client.connect(endpoint, c.key.hexToBytes(), attempts = 2)
@@ -615,6 +616,8 @@ class NetManager(
         }
         return if (c.sendReports(reports, important)) 0 else reports.size
     }
+
+    private fun udpEndpoint(addr: InetAddress, port: Int) = Endpoint.Udp(addr.hostAddress ?: "", port)
 
     companion object {
         private const val PONG_TIMEOUT_MS = 4000L

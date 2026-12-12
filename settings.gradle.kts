@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Ratatoskr"
 include(":app")
+include(":shared")

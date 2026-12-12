@@ -4,7 +4,7 @@ package app.ratatoskr.core.hid
 class HidReport(val id: Int, val data: ByteArray) {
     override fun equals(other: Any?) = other is HidReport && other.id == id && other.data.contentEquals(data)
     override fun hashCode() = id * 31 + data.contentHashCode()
-    override fun toString() = "HidReport($id, ${data.joinToString(" ") { "%02X".format(it) }})"
+    override fun toString() = "HidReport($id, ${data.joinToString(" ") { app.ratatoskr.core.net.hex2(it).uppercase() }})"
 }
 
 object HidReports {

@@ -1,10 +1,9 @@
 package app.ratatoskr.core.net
 
 import app.ratatoskr.core.hid.HidReport
-import java.math.BigInteger
-import java.nio.ByteBuffer
+import com.ionspin.kotlin.bignum.integer.BigInteger
 
-/** Formato dos pacotes UDP trocados com linux/trackpad-helper. */
+/** Formato dos pacotes trocados com linux/ratatoskr (UDP no Wi-Fi, com tamanho na frente no cabo). */
 object NetProtocol {
     /** UDP: descoberta, pareamento e sessão pelo Wi-Fi. */
     const val DATA_PORT = 47822
@@ -38,7 +37,7 @@ object NetProtocol {
     }
 
     private fun name(name: String): ByteArray {
-        var raw = name.toByteArray(Charsets.UTF_8)
+        var raw = name.encodeToByteArray()
         if (raw.size > 60) raw = raw.copyOf(60)
         return byteArrayOf(raw.size.toByte()) + raw
     }
@@ -47,7 +46,7 @@ object NetProtocol {
         if (offset >= length) return null
         val n = data[offset].toInt() and 0xFF
         if (offset + 1 + n > length) return null
-        return String(data, offset + 1, n, Charsets.UTF_8)
+        return data.decodeToString(offset + 1, offset + 1 + n)
     }
 
     // ------------------------------------------------------------ descoberta (sem autenticação)
@@ -64,7 +63,7 @@ object NetProtocol {
         val name = readName(data, 6 + ID_LEN, length) ?: return null
         val after = 6 + ID_LEN + 1 + (data[6 + ID_LEN].toInt() and 0xFF)
         val bt = if (length >= after + 7 && data[after].toInt() == 6) {
-            (1..6).joinToString(":") { "%02X".format(data[after + it]) }
+            (1..6).joinToString(":") { hex2(data[after + it]).uppercase() }
         } else {
             null
         }
@@ -74,8 +73,7 @@ object NetProtocol {
     // ------------------------------------------------------------ pacotes autenticados
 
     fun authed(type: Int, phoneId: ByteArray, seq: Long, payload: ByteArray, key: ByteArray): ByteArray {
-        val body = ByteBuffer.allocate(AUTH_HEADER + payload.size)
-            .put(header(type)).put(phoneId).putLong(seq).put(payload).array()
+        val body = header(type) + phoneId + longBytes(seq) + payload
         return body + NetCrypto.hmac(key, body).copyOf(TAG_LEN)
     }
 
@@ -87,7 +85,7 @@ object NetProtocol {
         val body = data.copyOf(length - TAG_LEN)
         val tag = data.copyOfRange(length - TAG_LEN, length)
         if (!NetCrypto.equalsConstantTime(NetCrypto.hmac(key, body).copyOf(TAG_LEN), tag)) return null
-        val seq = ByteBuffer.wrap(body, 4 + ID_LEN, 8).long
+        val seq = readLong(body, 4 + ID_LEN)
         return Authed(type, seq, body.copyOfRange(AUTH_HEADER, body.size))
     }
 
@@ -95,10 +93,9 @@ object NetProtocol {
         authed(HELLO, phoneId, seq, nonce + byteArrayOf(wheelMultiplier.toByte()), key)
 
     fun data(phoneId: ByteArray, seq: Long, session: ByteArray, reports: List<HidReport>, key: ByteArray): ByteArray {
-        val size = 1 + reports.sumOf { 2 + it.data.size }
-        val b = ByteBuffer.allocate(ID_LEN + size).put(session).put(reports.size.toByte())
-        reports.forEach { b.put(it.id.toByte()).put(it.data.size.toByte()).put(it.data) }
-        return authed(DATA, phoneId, seq, b.array(), key)
+        var body = session + byteArrayOf(reports.size.toByte())
+        reports.forEach { body += byteArrayOf(it.id.toByte(), it.data.size.toByte()) + it.data }
+        return authed(DATA, phoneId, seq, body, key)
     }
 
     fun ping(phoneId: ByteArray, seq: Long, session: ByteArray, buttons: Int, keyboard: ByteArray, key: ByteArray) =
@@ -116,19 +113,19 @@ object NetProtocol {
     fun parsePairReply(data: ByteArray, length: Int): PairReply? {
         if (peekType(data, length) != PAIR_REPLY || length < 4 + ID_LEN + NetCrypto.KEY_BYTES + 1) return null
         val id = data.copyOfRange(4, 4 + ID_LEN)
-        val pub = BigInteger(1, data.copyOfRange(4 + ID_LEN, 4 + ID_LEN + NetCrypto.KEY_BYTES))
+        val pub = NetCrypto.fromBytes(data.copyOfRange(4 + ID_LEN, 4 + ID_LEN + NetCrypto.KEY_BYTES))
         val name = readName(data, 4 + ID_LEN + NetCrypto.KEY_BYTES, length) ?: return null
         return PairReply(id, pub, name)
     }
 
     fun pairConfirm(phoneId: ByteArray, key: ByteArray) =
-        header(PAIR_CONFIRM) + phoneId + NetCrypto.hmac(key, "phone-confirm".toByteArray())
+        header(PAIR_CONFIRM) + phoneId + NetCrypto.hmac(key, "phone-confirm".encodeToByteArray())
 
     /** Confere o PAIR_DONE do computador; devolve o id dele. */
     fun parsePairDone(data: ByteArray, length: Int, key: ByteArray): ByteArray? {
         if (peekType(data, length) != PAIR_DONE || length < 4 + ID_LEN + 32) return null
         val mac = data.copyOfRange(4 + ID_LEN, 4 + ID_LEN + 32)
-        if (!NetCrypto.equalsConstantTime(mac, NetCrypto.hmac(key, "pc-confirm".toByteArray()))) return null
+        if (!NetCrypto.equalsConstantTime(mac, NetCrypto.hmac(key, "pc-confirm".encodeToByteArray()))) return null
         return data.copyOfRange(4, 4 + ID_LEN)
     }
 }
@@ -154,5 +151,12 @@ class Deframer {
     }
 }
 
-fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+private const val HEX = "0123456789abcdef"
+
+internal fun hex2(b: Byte): String {
+    val v = b.toInt() and 0xFF
+    return "${HEX[v shr 4]}${HEX[v and 0xF]}"
+}
+
+fun ByteArray.toHex(): String = joinToString("") { hex2(it) }
 fun String.hexToBytes(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
