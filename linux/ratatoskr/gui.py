@@ -22,11 +22,20 @@ CSS = """
 @define-color card_bg_color #1C1C1C;
 @define-color headerbar_bg_color #121212;
 @define-color window_fg_color #D6D6D2;
+@define-color view_fg_color #D6D6D2;
+@define-color headerbar_fg_color #D6D6D2;
+@define-color card_fg_color #D6D6D2;
+@define-color accent_hover_color #9DB078;
+@define-color accent_active_color #7F925D;
 :root {
   --accent-bg-color: #8FA36B; --accent-color: #8FA36B; --accent-fg-color: #121212;
   --window-bg-color: #121212; --view-bg-color: #121212; --card-bg-color: #1C1C1C;
   --headerbar-bg-color: #121212; --window-fg-color: #D6D6D2;
+  --view-fg-color: #D6D6D2; --headerbar-fg-color: #D6D6D2; --card-fg-color: #D6D6D2;
+  --accent-hover-color: #9DB078; --accent-active-color: #7F925D;
 }
+window, headerbar { background-color: #121212; }
+.boxed-list, list.boxed-list { background-color: #1C1C1C; }
 window, label, button, entry { font-family: "Inter"; }
 .code { font-size: 42px; font-weight: 600; letter-spacing: 6px; }
 .ok { color: #8FA36B; }
@@ -265,7 +274,8 @@ class Window(Adw.ApplicationWindow):
         self.row_fix.set_visible(bool(fixes))
         if fixes and self.btn_fix.get_sensitive():
             names = {"udev": "permissões de USB e uinput", "firewall": "liberar o Wi-Fi no firewall"}
-            self.row_fix.set_subtitle(", ".join(names[f] for f in fixes).capitalize() + ". Pede a senha uma vez.")
+            text = ", ".join(names[f] for f in fixes)
+            self.row_fix.set_subtitle(text[0].upper() + text[1:] + ". Pede a senha uma vez.")
 
 
 class App(Adw.Application):
@@ -278,8 +288,9 @@ class App(Adw.Application):
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         provider = Gtk.CssProvider()
         provider.load_from_string(CSS)
+        # Acima do gtk.css do usuário (temas como o do matugen), para manter as cores do app.
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
-                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
 
     def do_activate(self):
         if not self.win:

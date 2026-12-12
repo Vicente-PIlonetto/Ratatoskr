@@ -15,6 +15,15 @@ janela com o estado, o pareamento e o que falta configurar.
 - O Bluetooth depende do fabricante deixar o `BluetoothHidDevice` ligado. A tela
   **Diagnóstico** diz se o seu celular permite.
 
+<p>
+  <img src="docs/prints/celular-trackpad.png" width="49%" alt="Trackpad no celular, conectado por cabo">
+  <img src="docs/prints/celular-configuracoes.png" width="49%" alt="Configurações do ponteiro no celular">
+</p>
+<p>
+  <img src="docs/prints/pc-janela.png" width="49%" alt="Janela do Ratatoskr no Linux">
+  <img src="docs/prints/pc-pareamento.png" width="49%" alt="Pedido de pareamento na janela do Ratatoskr">
+</p>
+
 ## Compilar
 
 Precisa do JDK 17+ e do Android SDK (platform 36). O caminho do SDK fica em
