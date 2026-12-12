@@ -1,16 +1,19 @@
-# Trackpad
+# Ratatoskr
 
-App Android que transforma o celular num trackpad Bluetooth. O celular se apresenta ao
-computador como um mouse Bluetooth comum (perfil HID, API `BluetoothHidDevice`), então
-não é preciso instalar nada no Windows nem no Linux.
+App Android que transforma o celular num trackpad para o computador. Três caminhos, nesta
+ordem de preferência, trocando sozinho quando um aparece ou cai:
 
-Também tem o **modo Wi-Fi**, para celulares sem suporte a HID (ou quando o Bluetooth
-atrapalha): o app fala com um programa pequeno no computador (`linux/trackpad-helper`),
-que cria um mouse e um teclado virtuais pelo uinput. Por enquanto só no Linux.
+1. **Cabo USB**: o mais rápido. Precisa do Ratatoskr instalado no computador (Linux).
+2. **Bluetooth**: o celular vira um mouse Bluetooth comum (perfil HID, API
+   `BluetoothHidDevice`); não precisa instalar nada no Windows nem no Linux.
+3. **Wi-Fi**: pela rede local ou pelo Tailscale, também com o Ratatoskr no computador.
+
+No computador, o Ratatoskr cria um mouse e um teclado virtuais pelo uinput e tem uma
+janela com o estado, o pareamento e o que falta configurar.
 
 - Android 9 ou mais novo, sempre na horizontal.
-- Depende do fabricante deixar o `BluetoothHidDevice` ligado. A tela **Diagnóstico** diz
-  se o seu celular permite.
+- O Bluetooth depende do fabricante deixar o `BluetoothHidDevice` ligado. A tela
+  **Diagnóstico** diz se o seu celular permite.
 
 ## Compilar
 
@@ -34,62 +37,51 @@ Com o celular no cabo e a depuração USB ligada:
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+O pacote é `app.ratatoskr`. Quem tinha a versão antiga (`app.trackpad`) pode remover:
+
+```sh
+adb uninstall app.trackpad
+```
+
 Na primeira abertura o app pede as permissões de Bluetooth (dispositivos próximos) e de
 notificação. A de notificação é opcional: sem ela o app funciona, só não mostra o aviso
 de conexão.
 
-## Modo Wi-Fi (Linux)
-
-O celular e o computador precisam estar na mesma rede (ou no mesmo tailnet do
-Tailscale, usando "Adicionar por endereço").
-
-### 1. Permissão do uinput
-
-O programa escreve em `/dev/uinput`. No Arch, o módulo costuma já estar carregado e o
-arquivo pertence ao grupo `input`:
-
-```sh
-ls -l /dev/uinput          # crw-rw---- root input
-groups | grep -w input     # seu usuário precisa estar no grupo input
-```
-
-Se não estiver no grupo: `sudo usermod -aG input $USER` e entre de novo na sessão.
-Se `/dev/uinput` não existir: `sudo modprobe uinput` e, para carregar sempre,
-`echo uinput | sudo tee /etc/modules-load.d/uinput.conf`.
-
-### 2. Firewall
-
-Com o ufw ativo, libere as portas UDP 47822 (uso) e 47823 (pareamento) só para a rede
-local e o Tailscale:
-
-```sh
-sudo ufw allow from 192.168.0.0/24 to any port 47822:47823 proto udp
-sudo ufw allow in on tailscale0 to any port 47822:47823 proto udp
-```
-
-(Troque `192.168.0.0/24` pela sua rede, se for outra.)
-
-### 3. Instalar e ligar o serviço
+## Ratatoskr no computador (Linux)
 
 ```sh
 ./linux/install.sh
 ```
 
-Isso copia o programa para `~/.local/bin/trackpad-helper` e liga o serviço do usuário
-`trackpad-helper` (systemd). Para ver o que ele está fazendo:
+Instala o programa em `~/.local/share/ratatoskr`, o comando `~/.local/bin/ratatoskr`, o
+serviço do usuário `ratatoskr` (systemd) e o atalho **Ratatoskr** no menu de apps.
+Remove a versão antiga (`trackpad-helper`) e mantém os celulares já pareados.
 
-```sh
-systemctl --user status trackpad-helper
-journalctl --user -u trackpad-helper -f
-```
+O que precisa de administrador é feito de uma vez, com uma janela de senha (pkexec),
+e só se faltar:
 
-### 4. Parear
+- regra do udev para o seu usuário usar o `/dev/uinput` e os celulares no USB;
+- carregar o módulo `uinput` na inicialização;
+- com o ufw ativo, liberar a porta UDP 47822 só para a rede local e o `tailscale0`.
 
-1. No computador: abra "Parear celular (Trackpad)" no menu de apps (abre o terminal
-   com o comando) ou rode `trackpad-helper pair`. Ele fica esperando o celular.
-2. No celular: o computador aparece na lista como "não pareado". Toque em **Parear**.
-3. Os dois mostram um código de 6 dígitos. Se forem iguais, responda `s` no terminal e
-   toque em **Os códigos são iguais** no celular.
+A janela do Ratatoskr mostra essas verificações e tem o botão **Corrigir**. Ela também
+abre sozinha quando um celular pede pareamento.
+
+### Cabo
+
+Ligue o celular no USB com o app aberto. Duas formas, escolhidas sozinhas:
+
+- **Depuração USB autorizada**: o Ratatoskr usa `adb reverse` (TCP 47824). Não muda
+  nada no modo USB do celular. Ele procura o `adb` no PATH e em `~/android-sdk`.
+- **Sem depuração**: o Ratatoskr põe o celular em modo acessório USB (Android Open
+  Accessory). O Android pergunta se quer abrir o Ratatoskr; marque para sempre.
+
+### Parear
+
+1. No celular: o computador aparece na lista como "não pareado" (pelo cabo ou pela
+   rede). Toque em **Parear**.
+2. A janela do Ratatoskr abre no computador com um código de 6 dígitos. Se for igual ao
+   do celular, clique em **Os códigos são iguais** e toque no mesmo botão no celular.
 
 O pareamento usa troca de chaves Diffie-Hellman; o código confirma que ninguém no
 meio trocou as chaves. Depois disso, todo pacote vai assinado (HMAC-SHA256) e com
@@ -97,20 +89,25 @@ número de sequência, então outra pessoa na rede não consegue mexer no seu mo
 repetir pacotes gravados. O conteúdo não é criptografado (são movimentos de mouse e
 alguns atalhos).
 
-Outros comandos: `trackpad-helper list` (celulares pareados) e
-`trackpad-helper forget <nome>`.
+O computador informa o endereço Bluetooth dele, então o app junta cabo, Bluetooth e
+Wi-Fi do mesmo PC numa linha só, e o perfil de atalhos vale para os três.
 
 ### Como funciona
 
-O app faz os gestos igual ao modo Bluetooth e manda os mesmos relatórios por UDP. O
-programa traduz para eventos do Linux, com rolagem em alta resolução
-(`REL_WHEEL_HI_RES`). Mudanças de botão e de tecla vão duplicadas e o app manda o
-estado atual uma vez por segundo, então um pacote perdido não deixa botão preso. Se o
-celular some por 5 segundos, o programa solta tudo.
+O app faz os gestos igual ao modo Bluetooth e manda os mesmos relatórios HID: por UDP
+no Wi-Fi, com 2 bytes de tamanho na frente no cabo. O programa traduz para eventos do
+Linux, com rolagem em alta resolução (`REL_WHEEL_HI_RES`). No Wi-Fi, mudanças de botão
+e de tecla vão duplicadas; em todos os caminhos o app manda o estado atual uma vez por
+segundo, então um pacote perdido não deixa botão preso. Se o celular some por 5
+segundos, o programa solta tudo.
 
-No Hyprland, os dispositivos aparecem em `hyprctl devices` como
-`trackpad-wi-fi-mouse` e `trackpad-wi-fi-keyboard`; dá para ajustar só eles num bloco
-`device { ... }` (veja abaixo).
+```sh
+systemctl --user status ratatoskr
+journalctl --user -u ratatoskr -f
+```
+
+No Hyprland, os dispositivos aparecem em `hyprctl devices` como `ratatoskr-mouse` e
+`ratatoskr-keyboard`; dá para ajustar só eles num bloco `device { ... }` (veja abaixo).
 
 O plano para um modo "touchpad nativo" (gestos do próprio sistema) está em
 `docs/plano-precision-touchpad.md`.
@@ -180,7 +177,7 @@ velocidade final é o libinput (e o compositor).
 esse dispositivo. No Hyprland:
 
 ```sh
-hyprctl devices     # Bluetooth: nome do celular; Wi-Fi: trackpad-wi-fi-mouse
+hyprctl devices     # Bluetooth: nome do celular; cabo e Wi-Fi: ratatoskr-mouse
 ```
 
 ```ini
@@ -231,23 +228,25 @@ direção pode ser trocada ou desligada.
 ## Organização do código
 
 ```
-app/src/main/java/app/trackpad/
+app/src/main/java/app/ratatoskr/
   core/            Kotlin puro, sem Android (testado em app/src/test)
     gesture/       reconhecimento de gestos, curva de aceleração, inércia
     hid/           descritor HID, montagem dos relatórios, agregador com taxa fixa
     shortcuts/     perfis e atalhos dos gestos de três dedos
     engine/        liga gestos, preferências e relatórios
-    net/           protocolo do modo Wi-Fi: pareamento, pacotes, cliente UDP
+    net/           protocolo: pareamento, pacotes, cliente, transportes UDP e cabo
   bt/              BluetoothHidDevice, envio em taxa fixa, serviço, vibração
-  net/             modo Wi-Fi: descoberta, pareamento e sessão no Android
+  net/             cabo e Wi-Fi: descoberta, pareamento e sessão no Android
   data/            preferências (DataStore)
   ui/              telas em Compose
-linux/             trackpad-helper (Python, só biblioteca padrão), serviço e instalador
+linux/ratatoskr/   programa do computador (Python; a janela usa GTK 4 e libadwaita)
+linux/             serviço, atalho e instalador
 docs/              planos para versões futuras
 ```
 
-O teste `NetEndToEndTest` roda o `trackpad-helper` de verdade (em `--dry-run`) e
-conversa com ele pelo cliente Kotlin: pareamento, conexão, relatórios, ping e saída.
+O teste `NetEndToEndTest` roda o Ratatoskr do computador de verdade (em `--dry-run`) e
+conversa com ele pelo cliente Kotlin, no Wi-Fi e no cabo: pareamento, conexão,
+relatórios, ping e saída.
 
 ## Descritor HID
 

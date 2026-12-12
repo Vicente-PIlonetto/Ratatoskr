@@ -1,0 +1,11 @@
+[Unit]
+Description=Ratatoskr: trackpad do celular (cabo USB e Wi-Fi)
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/ratatoskr run
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

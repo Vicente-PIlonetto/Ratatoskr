@@ -61,7 +61,7 @@ são 5 KB/s, folgado para o Bluetooth.
 
 ## Wi-Fi no Linux (passo intermediário, mais fácil)
 
-O `trackpad-helper` pode criar um dispositivo uinput multitoque (`ABS_MT_SLOT`,
+O Ratatoskr do computador pode criar um dispositivo uinput multitoque (`ABS_MT_SLOT`,
 `ABS_MT_TRACKING_ID`, `ABS_MT_POSITION_X/Y`, `BTN_TOUCH`, `BTN_TOOL_FINGER` ...
 `BTN_TOOL_QUINTTAP`, `INPUT_PROP_POINTER` e `INPUT_PROP_BUTTONPAD`). O libinput trata
 isso como touchpad. É o jeito mais rápido de validar o caminho "mandar dedos" sem

@@ -10,15 +10,15 @@ val gitCommit: String = providers.exec {
 }.standardOutput.asText.map { it.trim().ifEmpty { "dev" } }.getOrElse("dev")
 
 android {
-    namespace = "app.trackpad"
+    namespace = "app.ratatoskr"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.trackpad"
+        applicationId = "app.ratatoskr"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         androidResources.localeFilters += listOf("pt-rBR", "pt")
         buildConfigField("String", "GIT_COMMIT", "\"$gitCommit\"")
     }

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ratatoskr
+Comment=Trackpad do celular: estado, pareamento e verificações
+Exec=@LAUNCHER@ gui
+Icon=ratatoskr
+Terminal=false
+Categories=Utility;
+StartupWMClass=app.ratatoskr.Janela
