@@ -1,5 +1,7 @@
 package app.ratatoskr.ui
 
+import app.ratatoskr.R
+import androidx.compose.ui.res.stringResource
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.hardware.usb.UsbAccessory
@@ -103,7 +105,7 @@ private fun Root(app: RatatoskrApp) {
     val activeName = if (netActive) netState.computer?.name else {
         hidState.device?.address?.let { app.computerForBluetooth(it)?.name } ?: hidState.device?.name
     }
-    val activeVia = if (netActive) netState.route?.label else if (hidState.link != Link.IDLE) "Bluetooth" else null
+    val activeVia = if (netActive) netState.route?.let { stringResource(it.label) } else if (hidState.link != Link.IDLE) "Bluetooth" else null
 
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         hid.start()
@@ -130,11 +132,12 @@ private fun Root(app: RatatoskrApp) {
     val btDevices = remember(hidState.bondedVersion, hidState.link, hidState.permissionsGranted, hidState.bluetoothOn, hidState.registered) {
         hid.bondedDevices()
     }
+    val cableTitle = stringResource(R.string.route_cable_title)
     val items = buildList {
         val btAddrs = btDevices.map { it.address.uppercase() }.toSet()
         settings.netComputers.forEach { c ->
             val routes = buildList {
-                if (netState.cable?.pcId == c.id) add("Cabo")
+                if (netState.cable?.pcId == c.id) add(cableTitle)
                 if (c.btAddress != null && c.btAddress.uppercase() in btAddrs) add("Bluetooth")
                 if (netState.discovered.any { it.id == c.id }) add("Wi-Fi")
             }
@@ -143,9 +146,9 @@ private fun Root(app: RatatoskrApp) {
             add(
                 ComputerItem(
                     key = c.deviceKey, name = c.name, transport = Transport.RATATOSKR,
-                    detail = routes.joinToString(" · ").ifEmpty { "Fora de alcance" },
+                    detail = routes.joinToString(" · ").ifEmpty { stringResource(R.string.out_of_range) },
                     link = if (netLink != Link.IDLE) netLink else btLink,
-                    via = if (netLink != Link.IDLE) netState.route?.label else if (btLink != Link.IDLE) "Bluetooth" else null,
+                    via = if (netLink != Link.IDLE) netState.route?.let { stringResource(it.label) } else if (btLink != Link.IDLE) "Bluetooth" else null,
                     paired = true, profile = settings.profileFor(c.deviceKey),
                 ),
             )
@@ -154,8 +157,8 @@ private fun Root(app: RatatoskrApp) {
         if (cable?.pcId != null && settings.netComputers.none { it.id == cable.pcId }) {
             add(
                 ComputerItem(
-                    key = "net:${cable.pcId}", name = cable.pcName ?: "Computador", transport = Transport.RATATOSKR,
-                    detail = "Cabo · não pareado", link = Link.IDLE, via = null,
+                    key = "net:${cable.pcId}", name = cable.pcName ?: stringResource(R.string.computer), transport = Transport.RATATOSKR,
+                    detail = stringResource(R.string.cable_unpaired), link = Link.IDLE, via = null,
                     paired = false, profile = settings.profileFor("net:${cable.pcId}"),
                 ),
             )
@@ -164,7 +167,7 @@ private fun Root(app: RatatoskrApp) {
             add(
                 ComputerItem(
                     key = "net:${d.id}", name = d.name, transport = Transport.RATATOSKR,
-                    detail = "Wi-Fi · não pareado", link = Link.IDLE, via = null,
+                    detail = stringResource(R.string.wifi_unpaired), link = Link.IDLE, via = null,
                     paired = false, profile = settings.profileFor("net:${d.id}"),
                 ),
             )

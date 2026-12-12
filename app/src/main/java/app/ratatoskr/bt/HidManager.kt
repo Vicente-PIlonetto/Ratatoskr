@@ -1,5 +1,6 @@
 package app.ratatoskr.bt
 
+import app.ratatoskr.R
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -98,7 +99,7 @@ class HidManager(
             _state.update {
                 it.copy(
                     reportsPerSecond = sent,
-                    lastError = if (failed > 0) "$failed relatórios não foram enviados no último segundo." else it.lastError,
+                    lastError = if (failed > 0) context.getString(R.string.err_reports_failed, failed) else it.lastError,
                 )
             }
         },
@@ -136,7 +137,7 @@ class HidManager(
         if (!granted || started) return
         started = true
         if (adapter == null) {
-            _state.update { it.copy(support = Support.NO_BLUETOOTH, lastError = "Este aparelho não tem Bluetooth.") }
+            _state.update { it.copy(support = Support.NO_BLUETOOTH, lastError = context.getString(R.string.err_no_bt)) }
             return
         }
         val filter = IntentFilter().apply {
@@ -149,7 +150,7 @@ class HidManager(
 
     private fun onBluetoothState(on: Boolean) {
         _state.update {
-            it.copy(bluetoothOn = on, message = if (on) null else "O Bluetooth está desligado.")
+            it.copy(bluetoothOn = on, message = if (on) null else context.getString(R.string.bt_off))
         }
         if (on) {
             openProxy()
@@ -175,14 +176,14 @@ class HidManager(
         }
         if (!ok) {
             proxyRequested = false
-            markUnsupported("O sistema recusou o perfil HID Device (getProfileProxy).")
+            markUnsupported(context.getString(R.string.err_proxy_refused))
             return
         }
         main.postDelayed(proxyTimeout, 5000)
     }
 
     private val proxyTimeout = Runnable {
-        if (hid == null) markUnsupported("O perfil HID Device não respondeu em 5 s.")
+        if (hid == null) markUnsupported(context.getString(R.string.err_proxy_timeout))
     }
 
     private fun markUnsupported(reason: String) {
@@ -222,7 +223,7 @@ class HidManager(
         }
         if (!ok) {
             _state.update {
-                it.copy(lastError = "O registro do HID foi recusado. Outro app pode estar usando o modo HID.")
+                it.copy(lastError = context.getString(R.string.err_register_refused))
             }
         }
     }
@@ -233,7 +234,7 @@ class HidManager(
         override fun onAppStatusChanged(pluggedDevice: BluetoothDevice?, registered: Boolean) {
             _state.update { it.copy(registered = registered) }
             if (!registered) {
-                _state.update { it.copy(lastError = "O registro do HID foi desfeito pelo sistema.") }
+                _state.update { it.copy(lastError = context.getString(R.string.err_unregistered)) }
                 return
             }
             if (!autoConnectDone) {
@@ -327,7 +328,7 @@ class HidManager(
             s.link == Link.CONNECTING && device == target -> {
                 main.removeCallbacks(connectTimeout)
                 _state.update {
-                    it.copy(link = Link.IDLE, message = "Não foi possível conectar a ${device.toPc().name}.")
+                    it.copy(link = Link.IDLE, message = context.getString(R.string.cant_connect_to, device.toPc().name))
                 }
             }
             wasHost -> _state.update { it.copy(link = Link.IDLE, message = null) }
@@ -359,8 +360,8 @@ class HidManager(
         val ok = hid?.connect(dev) == true
         if (!ok) {
             _state.update {
-                it.copy(link = Link.IDLE, message = "Não foi possível conectar a ${dev.toPc().name}.",
-                    lastError = "BluetoothHidDevice.connect devolveu falso.")
+                it.copy(link = Link.IDLE, message = context.getString(R.string.cant_connect_to, dev.toPc().name),
+                    lastError = context.getString(R.string.err_connect_false))
             }
             return
         }
@@ -371,7 +372,7 @@ class HidManager(
     private val connectTimeout = Runnable {
         if (_state.value.link == Link.CONNECTING) {
             _state.update {
-                it.copy(link = Link.IDLE, message = "O computador não respondeu. Confira se ele está ligado e com o Bluetooth ativo.")
+                it.copy(link = Link.IDLE, message = context.getString(R.string.bt_no_response))
             }
         }
     }
@@ -401,7 +402,7 @@ class HidManager(
 
     private fun startReconnect() {
         reconnectAttempts = 0
-        _state.update { it.copy(link = Link.RECONNECTING, message = "Conexão perdida. Tentando reconectar.") }
+        _state.update { it.copy(link = Link.RECONNECTING, message = context.getString(R.string.connection_lost)) }
         main.removeCallbacks(reconnectRunnable)
         main.postDelayed(reconnectRunnable, 1500)
     }
@@ -411,7 +412,7 @@ class HidManager(
             val dev = target
             if (dev == null || host != null || _state.value.link != Link.RECONNECTING) return
             if (++reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-                _state.update { it.copy(link = Link.IDLE, message = "Não foi possível reconectar.") }
+                _state.update { it.copy(link = Link.IDLE, message = context.getString(R.string.cant_reconnect)) }
                 return
             }
             hid?.connect(dev)

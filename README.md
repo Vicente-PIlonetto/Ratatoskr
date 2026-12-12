@@ -1,147 +1,150 @@
 # Ratatoskr
 
-App Android que transforma o celular num trackpad para o computador. Três caminhos, nesta
-ordem de preferência, trocando sozinho quando um aparece ou cai:
+**English** · [Português](README.pt-BR.md)
 
-1. **Cabo USB**: o mais rápido. Precisa do Ratatoskr instalado no computador (Linux).
-2. **Bluetooth**: o celular vira um mouse Bluetooth comum (perfil HID, API
-   `BluetoothHidDevice`); não precisa instalar nada no Windows nem no Linux.
-3. **Wi-Fi**: pela rede local ou pelo Tailscale, também com o Ratatoskr no computador.
+Android app that turns your phone into a trackpad for your computer. It has three routes,
+in this order of preference, and switches on its own when one appears or drops:
 
-No computador, o Ratatoskr cria um mouse e um teclado virtuais pelo uinput e tem uma
-janela com o estado, o pareamento e o que falta configurar.
+1. **USB cable**: the fastest. Needs Ratatoskr installed on the computer (Linux).
+2. **Bluetooth**: the phone becomes a regular Bluetooth mouse (HID profile,
+   `BluetoothHidDevice` API). Nothing to install on Windows or Linux.
+3. **Wi-Fi**: over the local network or Tailscale, also with Ratatoskr on the computer.
 
-- Android 9 ou mais novo, sempre na horizontal.
-- O Bluetooth depende do fabricante deixar o `BluetoothHidDevice` ligado. A tela
-  **Diagnóstico** diz se o seu celular permite.
+On the computer, Ratatoskr creates a virtual mouse and keyboard through uinput, and has
+a window showing the status, pairing and anything left to set up.
+
+- Android 9 or newer, always in landscape.
+- Bluetooth depends on the phone maker leaving `BluetoothHidDevice` enabled. The
+  **Diagnostics** screen tells whether your phone allows it.
+- The app and the Linux window follow the system language: English or Portuguese.
 
 <p>
-  <img src="docs/prints/celular-trackpad.png" width="49%" alt="Trackpad no celular, conectado por cabo">
-  <img src="docs/prints/celular-configuracoes.png" width="49%" alt="Configurações do ponteiro no celular">
+  <img src="docs/prints/en/phone-trackpad.png" width="49%" alt="Trackpad on the phone, connected by cable">
+  <img src="docs/prints/en/phone-settings.png" width="49%" alt="Pointer settings on the phone">
 </p>
 <p>
-  <img src="docs/prints/pc-janela.png" width="49%" alt="Janela do Ratatoskr no Linux">
-  <img src="docs/prints/pc-pareamento.png" width="49%" alt="Pedido de pareamento na janela do Ratatoskr">
+  <img src="docs/prints/en/pc-window.png" width="49%" alt="Ratatoskr window on Linux">
+  <img src="docs/prints/en/pc-pairing.png" width="49%" alt="Pairing request in the Ratatoskr window">
 </p>
 
-## Compilar
+## Build
 
-Precisa do JDK 17+ e do Android SDK (platform 36). O caminho do SDK fica em
+Needs JDK 17+ and the Android SDK (platform 36). The SDK path goes in
 `local.properties` (`sdk.dir=...`).
 
 ```sh
-./gradlew assembleDebug          # APK de teste
-./gradlew assembleRelease        # APK otimizado (R8), assinado com a chave de debug
-./gradlew testDebugUnitTest      # testes unitários
+./gradlew assembleDebug          # test APK
+./gradlew assembleRelease        # optimized APK (R8), signed with the debug key
+./gradlew testDebugUnitTest      # unit tests
 ```
 
-Os APKs ficam em `app/build/outputs/apk/debug/` e `app/build/outputs/apk/release/`.
-A versão de release é bem mais fluida que a de debug.
+APKs end up in `app/build/outputs/apk/debug/` and `app/build/outputs/apk/release/`.
+The release build is much smoother than the debug one.
 
-## Instalar
+## Install
 
-Com o celular no cabo e a depuração USB ligada:
+With the phone on the cable and USB debugging on:
 
 ```sh
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-O pacote é `app.ratatoskr`. Quem tinha a versão antiga (`app.trackpad`) pode remover:
+The package is `app.ratatoskr`. If you had the old version (`app.trackpad`), remove it:
 
 ```sh
 adb uninstall app.trackpad
 ```
 
-Na primeira abertura o app pede as permissões de Bluetooth (dispositivos próximos) e de
-notificação. A de notificação é opcional: sem ela o app funciona, só não mostra o aviso
-de conexão.
+On first launch the app asks for Bluetooth (nearby devices) and notification
+permissions. Notifications are optional: without them the app works, it just does not
+show the connection notice.
 
-## Ratatoskr no computador (Linux)
+## Ratatoskr on the computer (Linux)
 
 ```sh
 ./linux/install.sh
 ```
 
-Instala o programa em `~/.local/share/ratatoskr`, o comando `~/.local/bin/ratatoskr`, o
-serviço do usuário `ratatoskr` (systemd) e o atalho **Ratatoskr** no menu de apps.
-Remove a versão antiga (`trackpad-helper`) e mantém os celulares já pareados.
+Installs the program in `~/.local/share/ratatoskr`, the `~/.local/bin/ratatoskr`
+command, the `ratatoskr` user service (systemd) and the **Ratatoskr** entry in the app
+menu. It removes the old version (`trackpad-helper`) and keeps phones already paired.
 
-O que precisa de administrador é feito de uma vez, com uma janela de senha (pkexec),
-e só se faltar:
+Whatever needs root is done in one go, with a password prompt (pkexec), and only if
+missing:
 
-- regra do udev para o seu usuário usar o `/dev/uinput` e os celulares no USB;
-- carregar o módulo `uinput` na inicialização;
-- com o ufw ativo, liberar a porta UDP 47822 só para a rede local e o `tailscale0`.
+- a udev rule so your user can use `/dev/uinput` and phones on USB;
+- loading the `uinput` module at boot;
+- with ufw active, allowing UDP port 47822 only from the local network and `tailscale0`.
 
-A janela do Ratatoskr mostra essas verificações e tem o botão **Corrigir**. Ela também
-abre sozinha quando um celular pede pareamento.
+The Ratatoskr window shows these checks and has a **Fix** button. It also opens by
+itself when a phone asks to pair.
 
-### Cabo
+### Cable
 
-Ligue o celular no USB com o app aberto. Duas formas, escolhidas sozinhas:
+Plug the phone into USB with the app open. Two ways, picked automatically:
 
-- **Depuração USB autorizada**: o Ratatoskr usa `adb reverse` (TCP 47824). Não muda
-  nada no modo USB do celular. Ele procura o `adb` no PATH e em `~/android-sdk`.
-- **Sem depuração**: o Ratatoskr põe o celular em modo acessório USB (Android Open
-  Accessory). O Android pergunta se quer abrir o Ratatoskr; marque para sempre.
+- **USB debugging authorized**: Ratatoskr uses `adb reverse` (TCP 47824). It changes
+  nothing in the phone's USB mode. It looks for `adb` in PATH and in `~/android-sdk`.
+- **No debugging**: Ratatoskr puts the phone in USB accessory mode (Android Open
+  Accessory). Android asks whether to open Ratatoskr; tick "always".
 
-### Parear
+### Pair
 
-1. No celular: o computador aparece na lista como "não pareado" (pelo cabo ou pela
-   rede). Toque em **Parear**.
-2. A janela do Ratatoskr abre no computador com um código de 6 dígitos. Se for igual ao
-   do celular, clique em **Os códigos são iguais** e toque no mesmo botão no celular.
+1. On the phone: the computer shows up in the list as "not paired" (over the cable or
+   the network). Tap **Pair**.
+2. The Ratatoskr window opens on the computer with a 6-digit code. If it matches the
+   phone's, click **Codes match** and tap the same button on the phone.
 
-O pareamento usa troca de chaves Diffie-Hellman; o código confirma que ninguém no
-meio trocou as chaves. Depois disso, todo pacote vai assinado (HMAC-SHA256) e com
-número de sequência, então outra pessoa na rede não consegue mexer no seu mouse nem
-repetir pacotes gravados. O conteúdo não é criptografado (são movimentos de mouse e
-alguns atalhos).
+Pairing uses a Diffie-Hellman key exchange; the code confirms nobody in the middle
+swapped the keys. After that, every packet is signed (HMAC-SHA256) and numbered, so
+someone else on the network cannot move your mouse or replay recorded packets. The
+content is not encrypted (it is mouse movement and a few shortcuts).
 
-O computador informa o endereço Bluetooth dele, então o app junta cabo, Bluetooth e
-Wi-Fi do mesmo PC numa linha só, e o perfil de atalhos vale para os três.
+The computer reports its Bluetooth address, so the app merges cable, Bluetooth and
+Wi-Fi for the same PC into one line, and the shortcut profile applies to all three.
 
-### Como funciona
+### How it works
 
-O app faz os gestos igual ao modo Bluetooth e manda os mesmos relatórios HID: por UDP
-no Wi-Fi, com 2 bytes de tamanho na frente no cabo. O programa traduz para eventos do
-Linux, com rolagem em alta resolução (`REL_WHEEL_HI_RES`). No Wi-Fi, mudanças de botão
-e de tecla vão duplicadas; em todos os caminhos o app manda o estado atual uma vez por
-segundo, então um pacote perdido não deixa botão preso. Se o celular some por 5
-segundos, o programa solta tudo.
+The app recognizes gestures the same way as in Bluetooth mode and sends the same HID
+reports: over UDP on Wi-Fi, with a 2-byte length prefix on the cable. The program turns
+them into Linux events, with high-resolution scrolling (`REL_WHEEL_HI_RES`). On Wi-Fi,
+button and key changes are sent twice; on every route the app sends the current state
+once per second, so a lost packet never leaves a button stuck. If the phone goes quiet
+for 5 seconds, the program releases everything.
 
 ```sh
 systemctl --user status ratatoskr
 journalctl --user -u ratatoskr -f
 ```
 
-No Hyprland, os dispositivos aparecem em `hyprctl devices` como `ratatoskr-mouse` e
-`ratatoskr-keyboard`; dá para ajustar só eles num bloco `device { ... }` (veja abaixo).
+On Hyprland, the devices show up in `hyprctl devices` as `ratatoskr-mouse` and
+`ratatoskr-keyboard`; you can tune just them in a `device { ... }` block (see below).
 
-O plano para um modo "touchpad nativo" (gestos do próprio sistema) está em
-`docs/plano-precision-touchpad.md`.
+The plan for a "native touchpad" mode (the system's own gestures) is in
+`docs/precision-touchpad-plan.md`.
 
-## Parear no Windows
+## Pair on Windows
 
-1. No celular: abra o app e toque em **Parear novo computador**. Aceite deixar o celular
-   visível (2 minutos).
-2. No Windows: Configurações > Bluetooth e dispositivos > Adicionar dispositivo > Bluetooth.
-3. Escolha o celular (aparece com o nome do celular), confirme o código nos dois lados.
-4. O app conecta sozinho logo depois do pareamento. Se não conectar, toque em **Conectar**
-   na lista.
-5. Na lista, escolha o perfil **Windows** para esse computador (muda os atalhos dos
-   gestos de três dedos).
+1. On the phone: open the app and tap **Pair new computer**. Allow the phone to be
+   visible (2 minutes).
+2. On Windows: Settings > Bluetooth & devices > Add device > Bluetooth.
+3. Pick the phone (it shows up with the phone's name) and confirm the code on both
+   sides.
+4. The app connects by itself right after pairing. If it does not, tap **Connect** in
+   the list.
+5. In the list, choose the **Windows** profile for that computer (it changes the
+   three-finger gesture shortcuts).
 
-## Parear no Arch Linux
+## Pair on Arch Linux
 
-Instale e ligue o bluez:
+Install and enable bluez:
 
 ```sh
 sudo pacman -S bluez bluez-utils
 sudo systemctl enable --now bluetooth
 ```
 
-No celular, toque em **Parear novo computador**. No computador:
+On the phone, tap **Pair new computer**. On the computer:
 
 ```sh
 bluetoothctl
@@ -149,124 +152,122 @@ bluetoothctl
 [bluetooth]# agent on
 [bluetooth]# default-agent
 [bluetooth]# scan on
-# espere aparecer o celular: Device XX:XX:XX:XX:XX:XX Nome-do-celular
+# wait for the phone: Device XX:XX:XX:XX:XX:XX Phone-name
 [bluetooth]# pair XX:XX:XX:XX:XX:XX
 [bluetooth]# trust XX:XX:XX:XX:XX:XX
 [bluetooth]# connect XX:XX:XX:XX:XX:XX
 [bluetooth]# scan off
 ```
 
-O `trust` é importante: sem ele o bluez pode recusar a reconexão automática que o app
-faz quando abre.
+`trust` matters: without it bluez may refuse the automatic reconnection the app makes
+when it opens.
 
-Depois disso, basta abrir o app: ele reconecta ao último computador.
+After that, just open the app: it reconnects to the last computer.
 
-### Atalhos no Hyprland
+### Hyprland shortcuts
 
-O Hyprland não tem atalhos padrão para trocar de área de trabalho pelo teclado. A
-sugestão "Hyprland" do app manda `Ctrl+Super+Direita` (três dedos para a esquerda) e
-`Ctrl+Super+Esquerda` (três dedos para a direita). Para funcionarem, adicione no
-`hyprland.conf`:
+Hyprland has no default keyboard shortcuts for switching workspaces. The app's
+"Hyprland" suggestion sends `Ctrl+Super+→` (three fingers left) and `Ctrl+Super+←`
+(three fingers right). For them to work, add to `hyprland.conf`:
 
 ```ini
 bind = SUPER CTRL, right, workspace, e+1
 bind = SUPER CTRL, left, workspace, e-1
 ```
 
-Para cima e para baixo ficam em "Nenhum"; escolha outro atalho no app e faça o `bind`
-correspondente, se quiser.
+Up and down are left empty; pick another shortcut in the app and add the matching
+`bind`, if you want.
 
-## Ponteiro lento ou rolagem estranha no Linux
+## Slow pointer or odd scrolling on Linux
 
-O app manda movimento relativo, como qualquer mouse (nos dois modos). Quem decide a
-velocidade final é o libinput (e o compositor).
+The app sends relative movement, like any mouse (on every route). The final speed is up
+to libinput (and the compositor).
 
-**Ponteiro lento ou rápido demais**: ajuste primeiro a velocidade no app
-(Configurações > Ponteiro). Se ainda estiver ruim, mude a aceleração do libinput só para
-esse dispositivo. No Hyprland:
+**Pointer too slow or too fast**: first adjust the speed in the app (Settings >
+Pointer). If it is still off, change libinput acceleration just for this device. On
+Hyprland:
 
 ```sh
-hyprctl devices     # Bluetooth: nome do celular; cabo e Wi-Fi: ratatoskr-mouse
+hyprctl devices     # Bluetooth: phone name; cable and Wi-Fi: ratatoskr-mouse
 ```
 
 ```ini
 device {
-    name = nome-do-dispositivo-que-apareceu-no-hyprctl
+    name = device-name-shown-by-hyprctl
     sensitivity = 0.0
     accel_profile = flat
 }
 ```
 
-Com `accel_profile = flat`, a aceleração fica só a do app, que é a curva ajustável.
+With `accel_profile = flat`, the only acceleration is the app's, which is the adjustable
+curve.
 
-**Rolagem aos saltos**: o app usa o Resolution Multiplier para rolagem suave (kernel 5.0
-ou mais novo). Confira em Diagnóstico > "Rolagem suave". Se aparecer "Inativa", o
-computador não ativou o multiplicador e a rolagem vai em degraus inteiros. Para ver o que
-chega:
+**Jumpy scrolling**: the app uses the Resolution Multiplier for smooth scrolling (kernel
+5.0 or newer). Check Diagnostics > "Smooth scrolling". If it says "Off", the computer
+did not enable the multiplier and scrolling goes in whole notches. To see what arrives:
 
 ```sh
 sudo libinput debug-events
 ```
 
-Com a rolagem suave ativa, os eventos `POINTER_SCROLL_WHEEL` chegam em frações de
-degrau. Sem ela, cada evento é um degrau inteiro (15 graus).
+With smooth scrolling on, `POINTER_SCROLL_WHEEL` events arrive in fractions of a notch.
+Without it, each event is a whole notch (15 degrees).
 
-**Rolagem invertida ou dupla inversão**: a rolagem natural é feita no app (Configurações >
-Rolagem). Deixe a opção `natural_scroll` do compositor desligada para esse dispositivo,
-senão as duas inversões se anulam.
+**Inverted or doubly inverted scrolling**: natural scrolling is done in the app
+(Settings > Scrolling). Leave the compositor's `natural_scroll` off for this device,
+otherwise the two inversions cancel out.
 
-## Gestos
+## Gestures
 
-| Gesto | Ação |
+| Gesture | Action |
 | --- | --- |
-| Um dedo arrastando | Move o ponteiro |
-| Toque com um dedo | Clique esquerdo |
-| Toque com dois dedos | Clique direito |
-| Toque com três dedos | Clique do meio |
-| Toque duplo e segura | Arrasta (segura o botão esquerdo até soltar) |
-| Dois dedos arrastando | Rolagem vertical e horizontal, com inércia |
-| Pinça | Zoom (Ctrl + roda) |
-| Três dedos para cima, baixo, esquerda, direita | Atalhos do perfil |
-| Segurar um botão da tela e arrastar com outro dedo | Arrastar e soltar |
+| One finger dragging | Moves the pointer |
+| One-finger tap | Left click |
+| Two-finger tap | Right click |
+| Three-finger tap | Middle click |
+| Double tap and hold | Drag (holds the left button until release) |
+| Two fingers dragging | Vertical and horizontal scrolling, with inertia |
+| Pinch | Zoom (Ctrl + wheel) |
+| Three fingers up, down, left, right | Profile shortcuts |
+| Hold an on-screen button and drag with another finger | Drag and drop |
 
-Atalhos padrão do perfil Windows: para cima `Win+Tab`, para baixo `Win+D`, para a
-esquerda `Ctrl+Win+Direita` (área de trabalho seguinte), para a direita
-`Ctrl+Win+Esquerda`. O perfil Linux tem sugestões para KDE, GNOME e Hyprland, e cada
-direção pode ser trocada ou desligada.
+Default Windows profile shortcuts: up `Win+Tab`, down `Win+D`, left `Ctrl+Win+→` (next
+desktop), right `Ctrl+Win+←`. The Linux profile has suggestions for KDE, GNOME and
+Hyprland, and each direction can be changed or turned off.
 
-## Organização do código
+## Code layout
 
 ```
 app/src/main/java/app/ratatoskr/
-  core/            Kotlin puro, sem Android (testado em app/src/test)
-    gesture/       reconhecimento de gestos, curva de aceleração, inércia
-    hid/           descritor HID, montagem dos relatórios, agregador com taxa fixa
-    shortcuts/     perfis e atalhos dos gestos de três dedos
-    engine/        liga gestos, preferências e relatórios
-    net/           protocolo: pareamento, pacotes, cliente, transportes UDP e cabo
-  bt/              BluetoothHidDevice, envio em taxa fixa, serviço, vibração
-  net/             cabo e Wi-Fi: descoberta, pareamento e sessão no Android
-  data/            preferências (DataStore)
-  ui/              telas em Compose
-linux/ratatoskr/   programa do computador (Python; a janela usa GTK 4 e libadwaita)
-linux/             serviço, atalho e instalador
-docs/              planos para versões futuras
+  core/            plain Kotlin, no Android (tested in app/src/test)
+    gesture/       gesture recognition, acceleration curve, inertia
+    hid/           HID descriptor, report building, fixed-rate aggregator
+    shortcuts/     profiles and three-finger gesture shortcuts
+    engine/        ties gestures, settings and reports together
+    net/           protocol: pairing, packets, client, UDP and cable transports
+  bt/              BluetoothHidDevice, fixed-rate sending, service, vibration
+  net/             cable and Wi-Fi: discovery, pairing and session on Android
+  data/            settings (DataStore)
+  ui/              Compose screens
+app/src/main/res/  values/ in English, values-pt/ in Portuguese
+linux/ratatoskr/   the computer program (Python; the window uses GTK 4 and libadwaita)
+linux/             service, menu entry and installer
+docs/              plans for future versions
 ```
 
-O teste `NetEndToEndTest` roda o Ratatoskr do computador de verdade (em `--dry-run`) e
-conversa com ele pelo cliente Kotlin, no Wi-Fi e no cabo: pareamento, conexão,
-relatórios, ping e saída.
+`NetEndToEndTest` runs the real computer program (with `--dry-run`) and talks to it
+through the Kotlin client, over Wi-Fi and the cable: pairing, connection, reports, ping
+and exit.
 
-## Descritor HID
+## HID descriptor
 
-- Relatório 1, mouse: 3 botões, X/Y relativos de 16 bits, roda vertical (Wheel) e
-  horizontal (AC Pan), cada uma com Resolution Multiplier (feature, 1 a 12).
-- Relatório 2, teclado: modificadores + 6 teclas, usado só pelos atalhos.
+- Report 1, mouse: 3 buttons, 16-bit relative X/Y, vertical wheel (Wheel) and
+  horizontal wheel (AC Pan), each with a Resolution Multiplier (feature, 1 to 12).
+- Report 2, keyboard: modifiers + 6 keys, used only by the shortcuts.
 
-Os relatórios saem de uma thread própria numa taxa fixa (100 por segundo por padrão,
-ajustável em Avançado). O movimento é acumulado entre um envio e outro, e cliques e
-teclas vão numa fila ordenada para que pressionar e soltar nunca caiam no mesmo
-relatório.
+Reports go out from their own thread at a fixed rate (100 per second by default,
+adjustable in Advanced). Movement accumulates between sends, and clicks and keys go
+through an ordered queue so that press and release never land in the same report.
 
-A fonte Inter está em `app/src/main/res/font` sob a SIL Open Font License
+The Inter font is in `app/src/main/res/font` under the SIL Open Font License
 (`INTER-LICENSE.txt`).

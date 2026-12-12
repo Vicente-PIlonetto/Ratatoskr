@@ -65,7 +65,7 @@ class AccessoryRoute:
 
     def __init__(self, link):
         self.link = link
-        self.label = "cabo (modo acessório)"
+        self.label = "cable (accessory)"
 
     def send(self, pkt):
         self.link.send(pkt)
@@ -104,7 +104,7 @@ class Daemon:
     # ------------------------------------------------------------ laços
 
     def serve_forever(self):
-        self.log(f"Escutando UDP {self.port} e cabo em 127.0.0.1:{self.cable_port} como \"{self.config.name}\".")
+        self.log(f"Listening on UDP {self.port} and cable on 127.0.0.1:{self.cable_port} as \"{self.config.name}\".")
         threading.Thread(target=self._tcp_loop, daemon=True).start()
         if self.control_enabled:
             threading.Thread(target=self._control_loop, daemon=True).start()
@@ -126,7 +126,7 @@ class Daemon:
             threading.Thread(target=self._tcp_conn, args=(conn,), daemon=True).start()
 
     def _tcp_conn(self, conn):
-        route = StreamRoute(conn, "cabo (adb)")
+        route = StreamRoute(conn, "cable (adb)")
         de = p.Deframer()
         try:
             while True:
@@ -158,14 +158,14 @@ class Daemon:
             if s and s["route"].same(route):
                 self.out.release_all()
                 self.session = None
-                self.log(f"{s['name']}: cabo desconectado.")
+                self.log(f"{s['name']}: cable disconnected.")
                 self.broadcast()
 
     def _watchdog(self):
         with self.lock:
             s = self.session
             if s and time.monotonic() - s["last_seen"] > SESSION_TIMEOUT:
-                self.log(f"Sem notícias de {s['name']}; soltando botões.")
+                self.log(f"No news from {s['name']}; releasing buttons.")
                 self.out.release_all()
                 self.session = None
                 self.broadcast()
@@ -185,7 +185,7 @@ class Daemon:
             with self.lock:
                 self._handle(data, route)
         except Exception as e:  # um pacote ruim não derruba o serviço
-            self.log(f"Pacote ignorado ({route.label}): {e}")
+            self.log(f"Ignored packet ({route.label}): {e}")
 
     def _handle(self, data, route):
         ptype = p.peek_type(data)
@@ -225,7 +225,7 @@ class Daemon:
             self.session = dict(phone_id=phone_id, key=key, id=sid, last_seq=seq, route=route,
                                 last_seen=time.monotonic(), name=name)
             route.send(p.authed(p.WELCOME, phone_id, self.next_seq(), nonce + sid, key))
-            self.log(f"{name} conectado por {route.label}.")
+            self.log(f"{name} connected via {route.label}.")
             self.broadcast()
             return
 
@@ -257,7 +257,7 @@ class Daemon:
         elif ptype == p.BYE:
             self.out.release_all()
             self.session = None
-            self.log(f"{name} desconectou.")
+            self.log(f"{name} disconnected.")
             self.broadcast()
 
     # ------------------------------------------------------------ pareamento
@@ -284,7 +284,7 @@ class Daemon:
                                 route=route, accepted=self.auto_accept, confirmed=False,
                                 expires=time.monotonic() + PAIR_TIMEOUT)
             route.send(reply)
-            self.log(f"Pedido de pareamento de {name}. Código {self.pairing['code']}.")
+            self.log(f"Pairing request from {name}. Code {self.pairing['code']}.")
             self.broadcast()
             self._ensure_gui()
         elif ptype == p.PAIR_CONFIRM and pr:
@@ -320,7 +320,7 @@ class Daemon:
         done = p.header(p.PAIR_DONE) + self.config.pc_id + p.mac(pr["key"], b"pc-confirm")
         for _ in range(3):
             pr["route"].send(done)
-        self.log(f"{pr['name']} pareado.")
+        self.log(f"{pr['name']} paired.")
         self.pairing = None
         self.broadcast()
 
@@ -345,7 +345,7 @@ class Daemon:
             subprocess.Popen([sys.executable, "-m", "ratatoskr", "gui"], env=env, start_new_session=True,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as e:
-            self.log(f"Não foi possível abrir a janela: {e}")
+            self.log(f"Could not open the window: {e}")
 
     # ------------------------------------------------------------ janela (socket local)
 
@@ -357,7 +357,7 @@ class Daemon:
             "name": self.config.name,
             "session": {"phone": s["name"], "via": s["route"].label} if s else None,
             "pairing": {"name": pr["name"], "code": pr["code"], "accepted": pr["accepted"]} if pr else None,
-            "phones": [{"id": k, "name": v.get("name", "celular")} for k, v in self.config.phones.items()],
+            "phones": [{"id": k, "name": v.get("name", "phone")} for k, v in self.config.phones.items()],
             "cable": self.cable.status() if self.cable else None,
             "seen_remote_udp": bool(self.config.get("seen_remote_udp")),
             "firewall_confirmed": bool(self.config.get("firewall_confirmed")),

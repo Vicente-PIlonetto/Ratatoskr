@@ -1,5 +1,7 @@
 package app.ratatoskr.ui
 
+import app.ratatoskr.R
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.os.SystemClock
 import android.view.WindowManager
@@ -95,10 +97,10 @@ fun TrackpadScreen(
 @Composable
 private fun BoxScope.StatusBar(link: Link, deviceName: String?, via: String?, onComputers: () -> Unit, onSettings: () -> Unit, alignBottom: Boolean) {
     val status = when (link) {
-        Link.CONNECTED -> if (via != null) "Conectado por $via" else "Conectado"
-        Link.CONNECTING -> "Conectando"
-        Link.RECONNECTING -> "Reconectando"
-        Link.IDLE -> "Desconectado"
+        Link.CONNECTED -> if (via != null) stringResource(R.string.connected_via, via) else stringResource(R.string.connected)
+        Link.CONNECTING -> stringResource(R.string.connecting)
+        Link.RECONNECTING -> stringResource(R.string.reconnecting)
+        Link.IDLE -> stringResource(R.string.disconnected)
     }
     Row(
         Modifier
@@ -114,8 +116,8 @@ private fun BoxScope.StatusBar(link: Link, deviceName: String?, via: String?, on
             style = Type.tiny.copy(color = if (link == Link.CONNECTED) Palette.Olive else Palette.Text),
             modifier = Modifier.padding(end = 6.dp),
         )
-        BarButton("Computadores", onComputers)
-        BarButton("Configurações", onSettings)
+        BarButton(stringResource(R.string.computers), onComputers)
+        BarButton(stringResource(R.string.settings), onSettings)
     }
 }
 

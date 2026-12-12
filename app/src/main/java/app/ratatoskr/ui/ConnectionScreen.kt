@@ -1,5 +1,7 @@
 package app.ratatoskr.ui
 
+import app.ratatoskr.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,7 @@ data class ComputerItem(
     /** Caminhos disponíveis agora, ex.: "Cabo · Wi-Fi · Bluetooth". */
     val detail: String,
     val link: Link,
-    /** Por onde está conectado, ex.: "cabo". */
+    /** Por onde está conectado, ex.: stringResource(R.string.route_cable). */
     val via: String?,
     val paired: Boolean,
     val profile: Profile,
@@ -80,15 +82,15 @@ fun ConnectionScreen(
     var addressOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize().background(Palette.Pad).padding(horizontal = 28.dp, vertical = 20.dp)) {
         Column(Modifier.weight(1f).fillMaxSize()) {
-            Text("Computadores", style = Type.title)
+            Text(stringResource(R.string.computers), style = Type.title)
             Spacer(Modifier.height(6.dp))
             if (message != null) Text(message, style = Type.body)
             BluetoothLine(hidState, onRequestPermissions, onEnableBluetooth)
-            if (pairingHint) Note("Visível por 2 minutos. Pareie pelo computador.")
+            if (pairingHint) Note(stringResource(R.string.pairing_hint))
             Spacer(Modifier.height(8.dp))
             if (items.isEmpty()) {
-                Text("Nenhum computador pareado. Toque em Parear novo computador.", style = Type.body)
-                Note("Computadores com o Ratatoskr instalado aparecem aqui, pelo cabo ou pela rede.")
+                Text(stringResource(R.string.no_computers), style = Type.body)
+                Note(stringResource(R.string.computers_note))
             } else {
                 LazyColumn(Modifier.fillMaxWidth()) {
                     items(items, key = { it.key }) { item ->
@@ -108,14 +110,14 @@ fun ConnectionScreen(
         Spacer(Modifier.width(24.dp))
         Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val connected = activeLink == Link.CONNECTED
-            FlatButton("Abrir trackpad", onOpenTrackpad, Modifier.fillMaxWidth(), enabled = connected, active = connected)
+            FlatButton(stringResource(R.string.open_trackpad), onOpenTrackpad, Modifier.fillMaxWidth(), enabled = connected, active = connected)
             FlatButton(
-                "Parear novo computador", onPairBluetooth, Modifier.fillMaxWidth(),
+                stringResource(R.string.pair_new), onPairBluetooth, Modifier.fillMaxWidth(),
                 enabled = hidState.permissionsGranted && hidState.bluetoothOn && hidState.registered,
             )
-            FlatButton("Adicionar por endereço", { addressOpen = true }, Modifier.fillMaxWidth())
-            FlatButton("Configurações", onSettings, Modifier.fillMaxWidth())
-            FlatButton("Diagnóstico", onDiagnostics, Modifier.fillMaxWidth())
+            FlatButton(stringResource(R.string.add_by_address), { addressOpen = true }, Modifier.fillMaxWidth())
+            FlatButton(stringResource(R.string.settings), onSettings, Modifier.fillMaxWidth())
+            FlatButton(stringResource(R.string.diagnostics), onDiagnostics, Modifier.fillMaxWidth())
         }
     }
     if (addressOpen) AddressDialog(onDismiss = { addressOpen = false }, onSubmit = { addressOpen = false; onAddAddress(it) })
@@ -125,10 +127,10 @@ fun ConnectionScreen(
 @Composable
 private fun BluetoothLine(state: HidState, onPermissions: () -> Unit, onEnableBt: () -> Unit) {
     val (text, action) = when {
-        !state.permissionsGranted -> "Permissão de Bluetooth negada." to ("Permitir" to onPermissions)
+        !state.permissionsGranted -> stringResource(R.string.bt_permission_denied) to (stringResource(R.string.allow) to onPermissions)
         state.support == Support.NO_BLUETOOTH || state.support == Support.UNSUPPORTED ->
-            "Este celular não permite o modo mouse Bluetooth. Use o cabo ou o Wi-Fi." to null
-        !state.bluetoothOn -> "O Bluetooth está desligado." to ("Ligar Bluetooth" to onEnableBt)
+            stringResource(R.string.bt_unsupported_use_cable) to null
+        !state.bluetoothOn -> stringResource(R.string.bt_off) to (stringResource(R.string.turn_on_bt) to onEnableBt)
         state.message != null -> state.message to null
         else -> return
     }
@@ -153,9 +155,9 @@ private fun ComputerRow(
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Type.body)
                 val status = when (item.link) {
-                    Link.CONNECTED -> if (item.via != null) "Conectado por ${item.via}" else "Conectado"
-                    Link.CONNECTING -> "Conectando"
-                    Link.RECONNECTING -> "Reconectando"
+                    Link.CONNECTED -> if (item.via != null) stringResource(R.string.connected_via, item.via) else stringResource(R.string.connected)
+                    Link.CONNECTING -> stringResource(R.string.connecting)
+                    Link.RECONNECTING -> stringResource(R.string.reconnecting)
                     Link.IDLE -> item.detail
                 }
                 Text(status, style = Type.small.copy(color = if (item.link == Link.CONNECTED) Palette.Olive else Palette.TextDim))
@@ -165,16 +167,16 @@ private fun ComputerRow(
                 Spacer(Modifier.width(10.dp))
             }
             when {
-                !item.paired -> FlatButton("Parear", onPair, Modifier.width(130.dp))
+                !item.paired -> FlatButton(stringResource(R.string.pair), onPair, Modifier.width(130.dp))
                 item.link == Link.IDLE -> FlatButton(
-                    "Conectar", onConnect, Modifier.width(130.dp),
+                    stringResource(R.string.connect), onConnect, Modifier.width(130.dp),
                     enabled = item.transport == Transport.RATATOSKR || canConnectBluetooth,
                 )
-                else -> FlatButton("Desconectar", onDisconnect, Modifier.width(130.dp))
+                else -> FlatButton(stringResource(R.string.disconnect), onDisconnect, Modifier.width(130.dp))
             }
             if (item.paired && item.transport == Transport.RATATOSKR && item.link == Link.IDLE) {
                 Spacer(Modifier.width(8.dp))
-                FlatButton("Esquecer", onForget)
+                FlatButton(stringResource(R.string.forget), onForget)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -199,8 +201,8 @@ private fun AddressDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
         DialogPanel {
-            Text("Adicionar por endereço", style = Type.title)
-            Note("IP ou nome do computador, opcionalmente com a porta (padrão 47822).")
+            Text(stringResource(R.string.add_by_address), style = Type.title)
+            Note(stringResource(R.string.address_note))
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -216,8 +218,8 @@ private fun AddressDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlatButton("Procurar", { onSubmit(text) }, enabled = text.isNotBlank(), active = text.isNotBlank())
-                FlatButton("Cancelar", onDismiss)
+                FlatButton(stringResource(R.string.search), { onSubmit(text) }, enabled = text.isNotBlank(), active = text.isNotBlank())
+                FlatButton(stringResource(R.string.cancel), onDismiss)
             }
         }
     }
@@ -227,11 +229,11 @@ private fun AddressDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
 private fun PairingDialog(p: PairingState, onConfirm: () -> Unit, onCancel: () -> Unit) {
     Dialog(onDismissRequest = onCancel) {
         DialogPanel {
-            Text("Parear com ${p.name}", style = Type.title)
+            Text(stringResource(R.string.pair_with, p.name), style = Type.title)
             when (p.stage) {
                 PairStage.WAITING -> {
-                    Text("Esperando o computador.", style = Type.body)
-                    FlatButton("Cancelar", onCancel)
+                    Text(stringResource(R.string.waiting_computer), style = Type.body)
+                    FlatButton(stringResource(R.string.cancel), onCancel)
                 }
                 PairStage.CODE -> {
                     val code = p.code.orEmpty()
@@ -239,15 +241,15 @@ private fun PairingDialog(p: PairingState, onConfirm: () -> Unit, onCancel: () -
                         if (code.length == 6) "${code.take(3)} ${code.drop(3)}" else code,
                         style = Type.title.copy(fontSize = 34.sp, letterSpacing = 2.sp),
                     )
-                    Text("Confira se o mesmo código aparece na tela do computador.", style = Type.body)
+                    Text(stringResource(R.string.check_code), style = Type.body)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FlatButton("Os códigos são iguais", onConfirm, active = true)
-                        FlatButton("Cancelar", onCancel)
+                        FlatButton(stringResource(R.string.codes_match), onConfirm, active = true)
+                        FlatButton(stringResource(R.string.cancel), onCancel)
                     }
                 }
                 PairStage.CONFIRMING -> {
-                    Text("Confirme no computador.", style = Type.body)
-                    FlatButton("Cancelar", onCancel)
+                    Text(stringResource(R.string.confirm_on_computer), style = Type.body)
+                    FlatButton(stringResource(R.string.cancel), onCancel)
                 }
             }
         }

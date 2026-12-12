@@ -15,7 +15,7 @@ from . import protocol, system
 
 ACCESSORY_VID = "18d1"
 ACCESSORY_PIDS = {"2d00", "2d01", "2d02", "2d03", "2d04", "2d05"}
-AOA_STRINGS = ["Ratatoskr", "Ratatoskr", "Trackpad do celular", "1",
+AOA_STRINGS = ["Ratatoskr", "Ratatoskr", "Phone trackpad", "1",
                "https://github.com/Vicente-PIlonetto/Ratatoskr", "ratatoskr"]
 
 USBDEVFS_CONTROL = 0xC0185500
@@ -139,7 +139,7 @@ class AccessoryLink:
         self.ep_in, self.ep_out = dev.endpoints(0)
         if self.ep_in is None or self.ep_out is None:
             os.close(self.fd)
-            raise OSError("endpoints do acessório não encontrados")
+            raise OSError("accessory endpoints not found")
         fcntl.ioctl(self.fd, USBDEVFS_CLAIMINTERFACE, struct.pack("I", 0))
         self.closed = False
         self.wlock = threading.Lock()
@@ -214,7 +214,7 @@ class CableWatcher:
             try:
                 self._tick()
             except Exception as e:  # nunca derruba o serviço
-                self.log(f"Cabo: {e}")
+                self.log(f"Cable: {e}")
             time.sleep(2)
 
     def _adb(self, *args):
@@ -237,7 +237,7 @@ class CableWatcher:
             if lst is None or f"tcp:{protocol.CABLE_PORT}" not in lst.stdout:
                 rr = self._adb("-s", s, "reverse", f"tcp:{protocol.CABLE_PORT}", f"tcp:{self.cable_port}")
                 if rr and rr.returncode == 0:
-                    self.log(f"Cabo: adb reverse ativo em {s}.")
+                    self.log(f"Cable: adb reverse active on {s}.")
                 else:
                     authorized.discard(s)
         self.adb_serials = authorized
@@ -253,7 +253,7 @@ class CableWatcher:
             if d.is_accessory and d.sysname not in self.accessories:
                 try:
                     self.accessories[d.sysname] = AccessoryLink(d, self.on_packet, self._closed, self.log)
-                    self.log("Cabo: modo acessório conectado.")
+                    self.log("Cable: accessory mode connected.")
                 except PermissionError:
                     denied = True
                 except OSError:
@@ -267,7 +267,7 @@ class CableWatcher:
                 self.attempted[key] = time.monotonic()
                 try:
                     if switch_to_accessory(d):
-                        self.log(f"Cabo: pedindo modo acessório a {d.product or d.serial}.")
+                        self.log(f"Cable: asking {d.product or d.serial} for accessory mode.")
                 except PermissionError:
                     denied = True
                     self.attempted.pop(key, None)

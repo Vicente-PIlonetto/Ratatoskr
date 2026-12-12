@@ -1,5 +1,7 @@
 # Plano: modo touchpad nativo (Precision Touchpad)
 
+[English](precision-touchpad-plan.md) · **Português**
+
 Situação: não implementado. Este é o plano para uma versão futura.
 
 ## Objetivo

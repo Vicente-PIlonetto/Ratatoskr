@@ -65,10 +65,10 @@ class RatatoskrApp : Application() {
         scope.launch {
             combine(hid.state, net.state) { h, n ->
                 when {
-                    n.link == Link.CONNECTED -> "Conectado a ${n.computer?.name} por ${n.route?.label}"
-                    n.link == Link.RECONNECTING -> "Tentando reconectar a ${n.computer?.name}"
-                    h.link == Link.CONNECTED -> "Conectado a ${h.device?.name} por Bluetooth"
-                    h.link == Link.RECONNECTING -> "Tentando reconectar a ${h.device?.name}"
+                    n.link == Link.CONNECTED -> getString(R.string.notif_connected_to, n.computer?.name, n.route?.let { getString(it.label) })
+                    n.link == Link.RECONNECTING -> getString(R.string.notif_reconnecting_to, n.computer?.name)
+                    h.link == Link.CONNECTED -> getString(R.string.notif_connected_to, h.device?.name, "Bluetooth")
+                    h.link == Link.RECONNECTING -> getString(R.string.notif_reconnecting_to, h.device?.name)
                     else -> null
                 }
             }.distinctUntilChanged().collect { text ->

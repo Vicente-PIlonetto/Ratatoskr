@@ -38,7 +38,7 @@ def fixed(n):
 
 def session_key(priv, other_pub, phone_pub, pc_pub):
     if not (1 < other_pub < P - 1):
-        raise ValueError("chave pública inválida")
+        raise ValueError("invalid public key")
     shared = pow(other_pub, priv, P)
     return hashlib.sha256(fixed(shared) + fixed(phone_pub) + fixed(pc_pub)).digest()
 

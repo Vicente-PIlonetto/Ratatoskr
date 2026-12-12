@@ -1,66 +1,100 @@
 package app.ratatoskr.ui
 
 import android.os.Build
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import app.ratatoskr.R
 import app.ratatoskr.bt.HidState
 import app.ratatoskr.bt.Link
 import app.ratatoskr.bt.Support
+import app.ratatoskr.net.CableInfo
+import app.ratatoskr.net.NetManager
 import app.ratatoskr.net.NetState
 
 object Diagnostics {
-    private const val CAN = "Este celular pode funcionar como mouse Bluetooth."
-    private const val CANNOT = "Este celular não permite o modo mouse Bluetooth."
-
-    fun verdict(s: HidState): String = when {
-        !s.permissionsGranted -> "Permita o acesso ao Bluetooth para verificar."
-        s.support == Support.NO_BLUETOOTH || s.support == Support.UNSUPPORTED -> CANNOT
-        !s.bluetoothOn -> "Ligue o Bluetooth para verificar."
-        s.support == Support.SUPPORTED && s.registered -> CAN
-        s.support == Support.SUPPORTED && s.lastError != null -> CANNOT
-        else -> "Verificando."
+    private fun canHid(s: HidState): Boolean? = when {
+        !s.permissionsGranted -> null
+        s.support == Support.NO_BLUETOOTH || s.support == Support.UNSUPPORTED -> false
+        !s.bluetoothOn -> null
+        s.support == Support.SUPPORTED && s.registered -> true
+        s.support == Support.SUPPORTED && s.lastError != null -> false
+        else -> null
     }
 
-    fun verdictColor(s: HidState): Color = if (verdict(s) == CAN) Palette.Olive else Palette.Text
+    @Composable
+    fun verdict(s: HidState): String = stringResource(
+        when (canHid(s)) {
+            true -> R.string.diag_can
+            false -> R.string.diag_cannot
+            null -> when {
+                !s.permissionsGranted -> R.string.diag_allow
+                !s.bluetoothOn -> R.string.diag_turn_on
+                else -> R.string.diag_checking
+            }
+        },
+    )
 
+    fun verdictColor(s: HidState): Color = if (canHid(s) == true) Palette.Olive else Palette.Text
+
+    @Composable
+    private fun linkText(link: Link, name: String?, connected: String): String = when (link) {
+        Link.CONNECTED -> connected
+        Link.CONNECTING -> stringResource(R.string.connecting_to, name.orEmpty())
+        Link.RECONNECTING -> stringResource(R.string.reconnecting_to, name.orEmpty())
+        Link.IDLE -> stringResource(R.string.none)
+    }
+
+    @Composable
     fun rows(s: HidState): List<Pair<String, String>> = listOf(
         "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-        "Modelo" to "${Build.MANUFACTURER} ${Build.MODEL}",
-        "Permissão de Bluetooth" to if (s.permissionsGranted) "Concedida" else "Negada",
-        "Bluetooth" to if (s.bluetoothOn) "Ligado" else "Desligado",
-        "BluetoothHidDevice" to when (s.support) {
-            Support.CHECKING -> "Verificando"
-            Support.SUPPORTED -> "Suportado"
-            Support.UNSUPPORTED -> "Não suportado"
-            Support.NO_BLUETOOTH -> "Sem Bluetooth"
-        },
-        "Registro do HID" to if (s.registered) "Registrado" else "Não registrado",
-        "Computador conectado" to when (s.link) {
-            Link.CONNECTED -> s.device?.name ?: "-"
-            Link.CONNECTING -> "Conectando a ${s.device?.name}"
-            Link.RECONNECTING -> "Reconectando a ${s.device?.name}"
-            Link.IDLE -> "Nenhum"
-        },
-        "Relatórios por segundo (Bluetooth)" to s.reportsPerSecond.toString(),
-        "Rolagem suave" to when {
+        stringResource(R.string.model) to "${Build.MANUFACTURER} ${Build.MODEL}",
+        stringResource(R.string.bt_permission) to stringResource(if (s.permissionsGranted) R.string.granted else R.string.denied),
+        "Bluetooth" to stringResource(if (s.bluetoothOn) R.string.on else R.string.off),
+        "BluetoothHidDevice" to stringResource(
+            when (s.support) {
+                Support.CHECKING -> R.string.checking
+                Support.SUPPORTED -> R.string.supported
+                Support.UNSUPPORTED -> R.string.not_supported
+                Support.NO_BLUETOOTH -> R.string.no_bluetooth
+            },
+        ),
+        stringResource(R.string.hid_registration) to stringResource(if (s.registered) R.string.registered else R.string.not_registered),
+        stringResource(R.string.connected_computer) to linkText(s.link, s.device?.name, s.device?.name ?: "-"),
+        stringResource(R.string.reports_bt) to s.reportsPerSecond.toString(),
+        stringResource(R.string.smooth_scroll) to when {
             s.link != Link.CONNECTED -> "-"
-            s.verticalHiRes && s.horizontalHiRes -> "Ativa"
-            s.verticalHiRes -> "Ativa só na vertical"
-            else -> "Inativa (o computador não ativou o multiplicador)"
+            s.verticalHiRes && s.horizontalHiRes -> stringResource(R.string.smooth_on)
+            s.verticalHiRes -> stringResource(R.string.smooth_vertical)
+            else -> stringResource(R.string.smooth_off)
         },
-        "Último erro (Bluetooth)" to (s.lastError ?: "Nenhum"),
+        stringResource(R.string.last_error_bt) to (s.lastError ?: stringResource(R.string.none)),
     )
 
-    fun netRows(n: NetState): List<Pair<String, String>> = listOf(
-        "Computador" to when (n.link) {
-            Link.CONNECTED -> "${n.computer?.name} por ${n.route?.label}"
-            Link.CONNECTING -> "Conectando a ${n.computer?.name}"
-            Link.RECONNECTING -> "Reconectando a ${n.computer?.name}"
-            Link.IDLE -> "Nenhum"
-        },
-        "Cabo" to (n.cable?.let { c -> "Ligado (${c.kind})" + (c.pcName?.let { ", $it" } ?: "") } ?: "Nenhum"),
-        "Endereço na rede" to (n.host?.takeIf { n.link != Link.IDLE } ?: "-"),
-        "Latência" to (n.rttMs?.let { "$it ms" } ?: "-"),
-        "Relatórios por segundo" to n.reportsPerSecond.toString(),
-        "Computadores na rede" to n.discovered.size.toString(),
-    )
+    @Composable
+    private fun cableText(c: CableInfo?): String {
+        if (c == null) return stringResource(R.string.none)
+        val kind = if (c.kind == NetManager.KIND_ACCESSORY) stringResource(R.string.cable_accessory) else c.kind
+        return if (c.pcName != null) {
+            stringResource(R.string.cable_attached_pc, kind, c.pcName)
+        } else {
+            stringResource(R.string.cable_attached, kind)
+        }
+    }
+
+    @Composable
+    fun netRows(n: NetState): List<Pair<String, String>> {
+        val route = n.route?.let { stringResource(it.label) }.orEmpty()
+        return listOf(
+            stringResource(R.string.computer) to linkText(
+                n.link, n.computer?.name,
+                stringResource(R.string.computer_via, n.computer?.name.orEmpty(), route),
+            ),
+            stringResource(R.string.route_cable_title) to cableText(n.cable),
+            stringResource(R.string.network_address) to (n.host?.takeIf { n.link != Link.IDLE } ?: "-"),
+            stringResource(R.string.latency) to (n.rttMs?.let { "$it ms" } ?: "-"),
+            stringResource(R.string.reports_per_second) to n.reportsPerSecond.toString(),
+            stringResource(R.string.computers_on_network) to n.discovered.size.toString(),
+        )
+    }
 }

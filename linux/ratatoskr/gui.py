@@ -12,6 +12,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from . import system  # noqa: E402
 from .daemon import control_path  # noqa: E402
+from .i18n import _  # noqa: E402
 
 CSS = """
 @define-color accent_bg_color #8FA36B;
@@ -54,15 +55,15 @@ class Window(Adw.ApplicationWindow):
                        margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
 
         # Pareamento (só aparece quando há pedido)
-        self.pair_group = Adw.PreferencesGroup(title="Pedido de pareamento")
+        self.pair_group = Adw.PreferencesGroup(title=_("Pairing request"))
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=6)
         self.pair_name = Gtk.Label(xalign=0)
         self.pair_code = Gtk.Label(xalign=0, css_classes=["code"])
         self.pair_hint = Gtk.Label(xalign=0, wrap=True, css_classes=["dim"])
         buttons = Gtk.Box(spacing=10)
-        self.pair_ok = Gtk.Button(label="Os códigos são iguais", css_classes=["suggested-action"])
+        self.pair_ok = Gtk.Button(label=_("Codes match"), css_classes=["suggested-action"])
         self.pair_ok.connect("clicked", lambda *_: self.send({"cmd": "pair_accept"}))
-        self.pair_no = Gtk.Button(label="Cancelar")
+        self.pair_no = Gtk.Button(label=_("Cancel"))
         self.pair_no.connect("clicked", lambda *_: self.send({"cmd": "pair_reject"}))
         buttons.append(self.pair_ok)
         buttons.append(self.pair_no)
@@ -73,28 +74,28 @@ class Window(Adw.ApplicationWindow):
         page.append(self.pair_group)
 
         # Estado
-        status = Adw.PreferencesGroup(title="Estado")
-        self.row_service = Adw.ActionRow(title="Serviço")
-        self.btn_start = Gtk.Button(label="Iniciar", valign=Gtk.Align.CENTER)
+        status = Adw.PreferencesGroup(title=_("Status"))
+        self.row_service = Adw.ActionRow(title=_("Service"))
+        self.btn_start = Gtk.Button(label=_("Start"), valign=Gtk.Align.CENTER)
         self.btn_start.connect("clicked", self.on_start_service)
         self.row_service.add_suffix(self.btn_start)
-        self.row_phone = Adw.ActionRow(title="Celular")
+        self.row_phone = Adw.ActionRow(title=_("Phone"))
         status.add(self.row_service)
         status.add(self.row_phone)
         page.append(status)
 
         # Pareados
-        self.phones_group = Adw.PreferencesGroup(title="Celulares pareados")
+        self.phones_group = Adw.PreferencesGroup(title=_("Paired phones"))
         self.phone_rows = []
         page.append(self.phones_group)
 
         # Verificações
-        checks = Adw.PreferencesGroup(title="Verificações")
-        self.row_uinput = Adw.ActionRow(title="Mouse virtual (uinput)")
-        self.row_firewall = Adw.ActionRow(title="Firewall")
-        self.row_cable = Adw.ActionRow(title="Cabo USB")
-        self.row_fix = Adw.ActionRow(title="Correções pendentes")
-        self.btn_fix = Gtk.Button(label="Corrigir", valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
+        checks = Adw.PreferencesGroup(title=_("Checks"))
+        self.row_uinput = Adw.ActionRow(title=_("Virtual mouse (uinput)"))
+        self.row_firewall = Adw.ActionRow(title=_("Firewall"))
+        self.row_cable = Adw.ActionRow(title=_("USB cable"))
+        self.row_fix = Adw.ActionRow(title=_("Pending fixes"))
+        self.btn_fix = Gtk.Button(label=_("Fix"), valign=Gtk.Align.CENTER, css_classes=["suggested-action"])
         self.btn_fix.connect("clicked", self.on_fix)
         self.row_fix.add_suffix(self.btn_fix)
         for r in (self.row_uinput, self.row_firewall, self.row_cable, self.row_fix):
@@ -163,7 +164,7 @@ class Window(Adw.ApplicationWindow):
     def on_fix(self, *_):
         fixes = self._fixes()
         self.btn_fix.set_sensitive(False)
-        self.row_fix.set_subtitle("Aguardando a senha.")
+        self.row_fix.set_subtitle(_("Waiting for the password."))
 
         def work():
             ok = system.run_root_fix(fixes)
@@ -179,7 +180,7 @@ class Window(Adw.ApplicationWindow):
     def _fix_done(self, ok):
         self.btn_fix.set_sensitive(True)
         if not ok:
-            self.row_fix.set_subtitle("Não foi possível corrigir.")
+            self.row_fix.set_subtitle(_("Could not fix."))
         self.refresh()
 
     # ------------------------------------------------------------ tela
@@ -208,17 +209,17 @@ class Window(Adw.ApplicationWindow):
 
         # Serviço e celular
         if self.connected:
-            self.row_service.set_subtitle(f"Rodando como \"{st.get('name', '')}\"")
+            self.row_service.set_subtitle(_("Running as \"{name}\"", name=st.get("name", "")))
             self.btn_start.set_visible(False)
         else:
-            self.row_service.set_subtitle("Parado")
+            self.row_service.set_subtitle(_("Stopped"))
             self.btn_start.set_visible(True)
         sess = st.get("session")
         if sess:
-            self.row_phone.set_subtitle(f"{sess['phone']}, por {sess['via']}")
+            self.row_phone.set_subtitle(_("{phone}, via {via}", phone=sess["phone"], via=_(sess["via"])))
             self.row_phone.add_css_class("ok")
         else:
-            self.row_phone.set_subtitle("Nenhum conectado")
+            self.row_phone.set_subtitle(_("None connected"))
             self.row_phone.remove_css_class("ok")
 
         # Pareamento
@@ -229,10 +230,10 @@ class Window(Adw.ApplicationWindow):
             self.pair_name.set_label(pr["name"])
             self.pair_code.set_label(f"{code[:3]} {code[3:]}")
             if pr.get("accepted"):
-                self.pair_hint.set_label("Confirme no celular.")
+                self.pair_hint.set_label(_("Confirm on the phone."))
                 self.pair_ok.set_visible(False)
             else:
-                self.pair_hint.set_label("Confira se o mesmo código aparece no celular.")
+                self.pair_hint.set_label(_("Check that the same code shows on the phone."))
                 self.pair_ok.set_visible(True)
 
         # Pareados
@@ -241,41 +242,41 @@ class Window(Adw.ApplicationWindow):
         self.phone_rows = []
         phones = st.get("phones") or []
         if not phones:
-            r = Adw.ActionRow(title="Nenhum celular pareado.",
-                              subtitle="No app do celular, toque em Parear neste computador.")
+            r = Adw.ActionRow(title=_("No paired phones."),
+                              subtitle=_("In the phone app, tap Pair on this computer."))
             self.phones_group.add(r)
             self.phone_rows.append(r)
         for ph in phones:
             r = Adw.ActionRow(title=ph["name"])
-            b = Gtk.Button(label="Esquecer", valign=Gtk.Align.CENTER, css_classes=["flat"])
+            b = Gtk.Button(label=_("Forget"), valign=Gtk.Align.CENTER, css_classes=["flat"])
             b.connect("clicked", lambda _b, pid=ph["id"]: self.send({"cmd": "forget", "id": pid}))
             r.add_suffix(b)
             self.phones_group.add(r)
             self.phone_rows.append(r)
 
         # Verificações
-        self.row_uinput.set_subtitle("Pronto" if system.uinput_ok() else "Sem permissão para criar o mouse virtual")
+        self.row_uinput.set_subtitle(_("Ready") if system.uinput_ok() else _("No permission to create the virtual mouse"))
         if not system.ufw_active():
-            self.row_firewall.set_subtitle("Nenhum firewall ativo")
+            self.row_firewall.set_subtitle(_("No active firewall"))
         elif self._firewall_ok():
-            self.row_firewall.set_subtitle("Wi-Fi liberado")
+            self.row_firewall.set_subtitle(_("Wi-Fi allowed"))
         else:
-            self.row_firewall.set_subtitle("O ufw pode estar bloqueando o Wi-Fi")
+            self.row_firewall.set_subtitle(_("ufw may be blocking Wi-Fi"))
         cable = st.get("cable") or {}
         if cable.get("adb"):
-            self.row_cable.set_subtitle("Celular no cabo, por adb")
+            self.row_cable.set_subtitle(_("Phone on the cable, via adb"))
         elif cable.get("accessory"):
-            self.row_cable.set_subtitle("Celular no cabo, modo acessório")
+            self.row_cable.set_subtitle(_("Phone on the cable, accessory mode"))
         elif cable.get("permission_denied") or not system.usb_rule_installed():
-            self.row_cable.set_subtitle("Sem permissão para falar com o celular pelo USB")
+            self.row_cable.set_subtitle(_("No permission to talk to the phone over USB"))
         else:
-            self.row_cable.set_subtitle("Nenhum celular no cabo")
+            self.row_cable.set_subtitle(_("No phone on the cable"))
         fixes = self._fixes()
         self.row_fix.set_visible(bool(fixes))
         if fixes and self.btn_fix.get_sensitive():
-            names = {"udev": "permissões de USB e uinput", "firewall": "liberar o Wi-Fi no firewall"}
+            names = {"udev": _("USB and uinput permissions"), "firewall": _("allow Wi-Fi in the firewall")}
             text = ", ".join(names[f] for f in fixes)
-            self.row_fix.set_subtitle(text[0].upper() + text[1:] + ". Pede a senha uma vez.")
+            self.row_fix.set_subtitle(_("{fixes}. Asks for the password once.", fixes=text[0].upper() + text[1:]))
 
 
 class App(Adw.Application):

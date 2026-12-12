@@ -27,11 +27,11 @@ class ConnectionService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        val text = intent?.getStringExtra(EXTRA_TEXT) ?: "Conectado"
+        val text = intent?.getStringExtra(EXTRA_TEXT) ?: getString(R.string.connected)
         val nm = getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Conexão", NotificationManager.IMPORTANCE_LOW).apply {
+                NotificationChannel(CHANNEL, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW).apply {
                     setShowBadge(false)
                 },
             )
@@ -52,7 +52,7 @@ class ConnectionService : Service() {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(open)
-            .addAction(0, "Desconectar", disconnect)
+            .addAction(0, getString(R.string.disconnect), disconnect)
             .build()
         try {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

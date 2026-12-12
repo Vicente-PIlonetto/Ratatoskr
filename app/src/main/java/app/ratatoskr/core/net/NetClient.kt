@@ -10,6 +10,9 @@ import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
+/** Por que o pareamento falhou; a interface escolhe o texto. */
+enum class PairFailure { NO_REPLY, NOT_CONFIRMED, REJECTED }
+
 /**
  * Cliente do protocolo do Ratatoskr sobre um transporte (UDP ou cabo), sem dependências do
  * Android. Os envios acontecem numa thread própria, exceto [sendReports], que já vem da
@@ -25,7 +28,7 @@ class NetClient(
         fun onAnnounce(announce: NetProtocol.Announce, from: Endpoint) {}
         fun onPairCode(code: String, pcName: String) {}
         fun onPaired(pcId: ByteArray, pcName: String, key: ByteArray, from: Endpoint) {}
-        fun onPairFailed(reason: String) {}
+        fun onPairFailed(reason: PairFailure) {}
         fun onConnected() {}
         fun onConnectFailed() {}
         fun onPong(rttMs: Long) {}
@@ -80,7 +83,7 @@ class NetClient(
         pairTask = io.scheduleWithFixedDelay({
             if (System.currentTimeMillis() > pairDeadline) {
                 cancelPairing()
-                listener.onPairFailed("O computador não respondeu ao pareamento. Confira se o Ratatoskr está instalado nele.")
+                listener.onPairFailed(PairFailure.NO_REPLY)
             } else {
                 pairTarget?.let { transport.send(hello, it) }
             }
@@ -97,7 +100,7 @@ class NetClient(
         pairTask = io.scheduleWithFixedDelay({
             if (System.currentTimeMillis() > pairDeadline) {
                 cancelPairing()
-                listener.onPairFailed("O computador não confirmou o código.")
+                listener.onPairFailed(PairFailure.NOT_CONFIRMED)
             } else {
                 transport.send(confirm, dest)
             }
@@ -238,7 +241,7 @@ class NetClient(
                     if (!sameHost(pairTarget, from)) return
                     cancelPairingLocked()
                 }
-                listener.onPairFailed("O pareamento foi recusado no computador.")
+                listener.onPairFailed(PairFailure.REJECTED)
             }
             NetProtocol.WELCOME -> {
                 val k = key ?: return

@@ -18,20 +18,20 @@ enum class Profile(val label: String) { WINDOWS("Windows"), LINUX("Linux") }
 
 /** Atalhos que podem ser associados aos gestos de três dedos. O id é o que fica salvo. */
 enum class ShortcutPreset(val id: String, val label: String, val combo: KeyCombo?) {
-    NONE("none", "Nenhum", null),
+    NONE("none", "—", null),
     WIN_TAB("win_tab", "Win+Tab", KeyCombo(MOD_GUI, TAB)),
     WIN_D("win_d", "Win+D", KeyCombo(MOD_GUI, D)),
-    CTRL_WIN_LEFT("ctrl_win_left", "Ctrl+Win+Esquerda", KeyCombo(MOD_CTRL or MOD_GUI, LEFT)),
-    CTRL_WIN_RIGHT("ctrl_win_right", "Ctrl+Win+Direita", KeyCombo(MOD_CTRL or MOD_GUI, RIGHT)),
+    CTRL_WIN_LEFT("ctrl_win_left", "Ctrl+Win+←", KeyCombo(MOD_CTRL or MOD_GUI, LEFT)),
+    CTRL_WIN_RIGHT("ctrl_win_right", "Ctrl+Win+→", KeyCombo(MOD_CTRL or MOD_GUI, RIGHT)),
     ALT_TAB("alt_tab", "Alt+Tab", KeyCombo(MOD_ALT, TAB)),
     SUPER("super", "Super", KeyCombo(MOD_GUI, 0)),
     SUPER_A("super_a", "Super+A", KeyCombo(MOD_GUI, A)),
     SUPER_W("super_w", "Super+W", KeyCombo(MOD_GUI, W)),
     SUPER_D("super_d", "Super+D", KeyCombo(MOD_GUI, D)),
-    CTRL_SUPER_LEFT("ctrl_super_left", "Ctrl+Super+Esquerda", KeyCombo(MOD_CTRL or MOD_GUI, LEFT)),
-    CTRL_SUPER_RIGHT("ctrl_super_right", "Ctrl+Super+Direita", KeyCombo(MOD_CTRL or MOD_GUI, RIGHT)),
-    CTRL_ALT_LEFT("ctrl_alt_left", "Ctrl+Alt+Esquerda", KeyCombo(MOD_CTRL or MOD_ALT, LEFT)),
-    CTRL_ALT_RIGHT("ctrl_alt_right", "Ctrl+Alt+Direita", KeyCombo(MOD_CTRL or MOD_ALT, RIGHT)),
+    CTRL_SUPER_LEFT("ctrl_super_left", "Ctrl+Super+←", KeyCombo(MOD_CTRL or MOD_GUI, LEFT)),
+    CTRL_SUPER_RIGHT("ctrl_super_right", "Ctrl+Super+→", KeyCombo(MOD_CTRL or MOD_GUI, RIGHT)),
+    CTRL_ALT_LEFT("ctrl_alt_left", "Ctrl+Alt+←", KeyCombo(MOD_CTRL or MOD_ALT, LEFT)),
+    CTRL_ALT_RIGHT("ctrl_alt_right", "Ctrl+Alt+→", KeyCombo(MOD_CTRL or MOD_ALT, RIGHT)),
     SUPER_PAGE_UP("super_pgup", "Super+Page Up", KeyCombo(MOD_GUI, PAGE_UP)),
     SUPER_PAGE_DOWN("super_pgdn", "Super+Page Down", KeyCombo(MOD_GUI, PAGE_DOWN));
 

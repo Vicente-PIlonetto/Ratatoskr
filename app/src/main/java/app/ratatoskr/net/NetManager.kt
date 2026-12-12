@@ -1,5 +1,8 @@
 package app.ratatoskr.net
 
+import app.ratatoskr.core.net.PairFailure
+import app.ratatoskr.R
+import androidx.annotation.StringRes
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -49,7 +52,7 @@ import java.net.Socket
 import java.security.SecureRandom
 import java.util.concurrent.Executors
 
-enum class Route(val label: String) { CABLE("cabo"), WIFI("Wi-Fi") }
+enum class Route(@StringRes val label: Int) { CABLE(R.string.route_cable), WIFI(R.string.route_wifi) }
 
 /** Computador com o Ratatoskr encontrado na rede. */
 data class Discovered(val id: String, val name: String, val host: String, val port: Int, val btAddress: String?, val seenAt: Long)
@@ -219,7 +222,7 @@ class NetManager(
         scope.launch {
             val addr = withContext(Dispatchers.IO) { runCatching { InetAddress.getByName(host) }.getOrNull() }
             if (addr == null) {
-                _state.update { it.copy(message = "Endereço não encontrado.") }
+                _state.update { it.copy(message = context.getString(R.string.address_not_found)) }
                 return@launch
             }
             val target = InetSocketAddress(addr, port)
@@ -262,13 +265,13 @@ class NetManager(
     fun attachAccessory(acc: UsbAccessory) {
         val id = phoneId ?: run { main.postDelayed({ attachAccessory(acc) }, 300); return }
         if (acc.manufacturer != "Ratatoskr") return
-        if (cableKind == "acessório") return
+        if (cableKind == KIND_ACCESSORY) return
         val usb = context.getSystemService(UsbManager::class.java) ?: return
         val pfd: ParcelFileDescriptor = try { usb.openAccessory(acc) } catch (e: Exception) { null } ?: return
         cable?.close()
         val fd = pfd.fileDescriptor
-        attachStream(id, "acessório", StreamTransport(FileInputStream(fd), FileOutputStream(fd), pfd::close) {
-            main.post { onCableClosed("acessório") }
+        attachStream(id, KIND_ACCESSORY, StreamTransport(FileInputStream(fd), FileOutputStream(fd), pfd::close) {
+            main.post { onCableClosed(KIND_ACCESSORY) }
         })
     }
 
@@ -287,7 +290,7 @@ class NetManager(
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             when (intent.action) {
-                UsbManager.ACTION_USB_ACCESSORY_DETACHED -> if (cableKind == "acessório") cable?.close()
+                UsbManager.ACTION_USB_ACCESSORY_DETACHED -> if (cableKind == KIND_ACCESSORY) cable?.close()
                 ACTION_USB_PERMISSION -> if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) checkAccessories()
             }
         }
@@ -332,11 +335,22 @@ class NetManager(
             main.post { handlePaired(pcId.toHex(), pcName, key.toHex(), from) }
         }
 
-        override fun onPairFailed(reason: String) {
+        override fun onPairFailed(reason: PairFailure) {
             main.post {
                 pairingTarget = null
                 pairingClient = null
-                _state.update { it.copy(pairing = null, message = reason) }
+                _state.update {
+                    it.copy(
+                        pairing = null,
+                        message = context.getString(
+                            when (reason) {
+                                PairFailure.NO_REPLY -> R.string.pair_no_reply
+                                PairFailure.NOT_CONFIRMED -> R.string.pair_not_confirmed
+                                PairFailure.REJECTED -> R.string.pair_rejected
+                            },
+                        ),
+                    )
+                }
             }
         }
 
@@ -395,7 +409,7 @@ class NetManager(
         if (st.cable?.pcId == id && cable != null) {
             client = cable!!
             to = Endpoint.Cable
-            name = st.cable.pcName ?: "computador"
+            name = st.cable.pcName ?: context.getString(R.string.computer)
             pairingTarget = st.discovered.firstOrNull { it.id == id }
         } else {
             val d = st.discovered.firstOrNull { it.id == id } ?: return
@@ -455,7 +469,7 @@ class NetManager(
             val host = _state.value.discovered.firstOrNull { it.id == c.id }?.host ?: c.host
             val addr = host.takeIf { it.isNotBlank() }?.let { runCatching { InetAddress.getByName(it) }.getOrNull() }
             if (addr == null) {
-                _state.update { it.copy(link = Link.IDLE, message = "${c.name} não está na rede.") }
+                _state.update { it.copy(link = Link.IDLE, message = context.getString(R.string.not_on_network, c.name)) }
                 return
             }
             Endpoint.Udp(InetSocketAddress(addr, c.port))
@@ -503,7 +517,7 @@ class NetManager(
             Link.CONNECTING -> _state.update {
                 it.copy(
                     link = Link.IDLE,
-                    message = "O computador não respondeu. Abra o Ratatoskr no computador para ver o que falta.",
+                    message = context.getString(R.string.pc_no_response),
                 )
             }
             else -> Unit
@@ -525,7 +539,7 @@ class NetManager(
     private fun connectionLost() {
         endSession(haptic = true)
         reconnectAttempts = 0
-        _state.update { it.copy(link = Link.RECONNECTING, message = "Conexão perdida. Tentando reconectar.", reportsPerSecond = 0) }
+        _state.update { it.copy(link = Link.RECONNECTING, message = context.getString(R.string.connection_lost), reportsPerSecond = 0) }
         main.postDelayed(reconnectRunnable, 1000)
     }
 
@@ -536,7 +550,7 @@ class NetManager(
             ?: return@Runnable
         current = c
         if (++reconnectAttempts > MAX_RECONNECT_ATTEMPTS) {
-            _state.update { it.copy(link = Link.IDLE, message = "Não foi possível reconectar.") }
+            _state.update { it.copy(link = Link.IDLE, message = context.getString(R.string.cant_reconnect)) }
             return@Runnable
         }
         val route = if (_state.value.cable?.pcId == c.id && cable != null) Route.CABLE else Route.WIFI
@@ -602,9 +616,10 @@ class NetManager(
         return if (c.sendReports(reports, important)) 0 else reports.size
     }
 
-    private companion object {
-        const val PONG_TIMEOUT_MS = 4000L
-        const val MAX_RECONNECT_ATTEMPTS = 40
-        const val ACTION_USB_PERMISSION = "app.ratatoskr.USB_PERMISSION"
+    companion object {
+        private const val PONG_TIMEOUT_MS = 4000L
+        private const val MAX_RECONNECT_ATTEMPTS = 40
+        private const val ACTION_USB_PERMISSION = "app.ratatoskr.USB_PERMISSION"
+        const val KIND_ACCESSORY = "accessory"
     }
 }

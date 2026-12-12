@@ -1,5 +1,8 @@
 package app.ratatoskr.ui
 
+import androidx.annotation.StringRes
+import app.ratatoskr.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +36,10 @@ import app.ratatoskr.data.SettingsRepository
 import app.ratatoskr.data.VibrationStrength
 import kotlin.math.roundToInt
 
-private enum class Section(val label: String) {
-    TRACKPAD("Trackpad"), POINTER("Ponteiro"), SCROLL("Rolagem"), GESTURES("Gestos"),
-    VIBRATION("Vibração"), SCREEN("Tela"), ADVANCED("Avançado"), DIAGNOSTICS("Diagnóstico"), ABOUT("Sobre"),
+private enum class Section(@StringRes val label: Int) {
+    TRACKPAD(R.string.trackpad), POINTER(R.string.section_pointer), SCROLL(R.string.section_scroll),
+    GESTURES(R.string.section_gestures), VIBRATION(R.string.section_vibration), SCREEN(R.string.section_screen),
+    ADVANCED(R.string.section_advanced), DIAGNOSTICS(R.string.diagnostics), ABOUT(R.string.section_about),
 }
 
 @Composable
@@ -50,11 +54,11 @@ fun SettingsScreen(
     var section by rememberSaveable { mutableStateOf(Section.TRACKPAD) }
     Row(Modifier.fillMaxSize().background(Palette.Pad).padding(horizontal = 20.dp, vertical = 16.dp)) {
         Column(Modifier.width(210.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
-            Text("Configurações", style = Type.title, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
+            Text(stringResource(R.string.settings), style = Type.title, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
             Section.entries.forEach { sec ->
                 val on = sec == section
                 Text(
-                    sec.label,
+                    stringResource(sec.label),
                     style = Type.label.copy(color = if (on) Palette.Olive else Palette.Text),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -63,7 +67,7 @@ fun SettingsScreen(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            FlatButton("Voltar", onBack, Modifier.padding(start = 4.dp))
+            FlatButton(stringResource(R.string.back), onBack, Modifier.padding(start = 4.dp))
         }
         Spacer(Modifier.width(24.dp).fillMaxHeight())
         Spacer(Modifier.width(1.dp).fillMaxHeight().background(Palette.Outline))
@@ -84,63 +88,63 @@ fun SettingsScreen(
     }
 }
 
-private fun times(v: Float) = "%.2f×".format(v).replace('.', ',')
+private fun times(v: Float) = "%.2f×".format(v)
 private fun percent(v: Float) = "${(v * 100).roundToInt()}%"
 
 @Composable
 private fun TrackpadSection(s: Settings, repo: SettingsRepository) {
-    SectionTitle("Trackpad")
-    ToggleRow("Botões na tela", s.screenButtons, repo::setScreenButtons)
+    SectionTitle(stringResource(R.string.trackpad))
+    ToggleRow(stringResource(R.string.screen_buttons), s.screenButtons, repo::setScreenButtons)
     ChoiceRow(
-        "Posição dos botões",
-        listOf(false to "Embaixo", true to "Em cima"),
+        stringResource(R.string.buttons_position),
+        listOf(false to stringResource(R.string.bottom), true to stringResource(R.string.top)),
         s.buttonsOnTop,
         repo::setButtonsOnTop,
         enabled = s.screenButtons,
     )
     ToggleRow(
-        "Toque para clicar",
+        stringResource(R.string.tap_to_click),
         s.tapToClick || !s.screenButtons,
         repo::setTapToClick,
         enabled = s.screenButtons,
-        note = if (!s.screenButtons) "Sempre ligado sem botões na tela." else null,
+        note = if (!s.screenButtons) stringResource(R.string.tap_always_on) else null,
     )
-    ToggleRow("Mostrar toques", s.showTouches, repo::setShowTouches)
+    ToggleRow(stringResource(R.string.show_touches), s.showTouches, repo::setShowTouches)
 }
 
 @Composable
 private fun PointerSection(s: Settings, repo: SettingsRepository) {
-    SectionTitle("Ponteiro")
-    SliderRow("Velocidade", s.pointerSpeed, 0.25f..3f, ::times, repo::setPointerSpeed)
-    SliderRow("Aceleração", s.pointerAcceleration, 0f..1f, ::percent, repo::setPointerAcceleration)
-    Note("Com aceleração alta, movimentos lentos ficam mais precisos e rápidos atravessam a tela.")
+    SectionTitle(stringResource(R.string.section_pointer))
+    SliderRow(stringResource(R.string.speed), s.pointerSpeed, 0.25f..3f, ::times, repo::setPointerSpeed)
+    SliderRow(stringResource(R.string.acceleration), s.pointerAcceleration, 0f..1f, ::percent, repo::setPointerAcceleration)
+    Note(stringResource(R.string.acceleration_note))
 }
 
 @Composable
 private fun ScrollSection(s: Settings, repo: SettingsRepository) {
-    SectionTitle("Rolagem")
-    SliderRow("Velocidade", s.scrollSpeed, 0.25f..3f, ::times, repo::setScrollSpeed)
-    ToggleRow("Inércia ao soltar", s.scrollInertia, repo::setScrollInertia)
-    ToggleRow("Rolagem natural vertical", s.naturalVertical, repo::setNaturalVertical)
-    ToggleRow("Rolagem natural horizontal", s.naturalHorizontal, repo::setNaturalHorizontal)
+    SectionTitle(stringResource(R.string.section_scroll))
+    SliderRow(stringResource(R.string.speed), s.scrollSpeed, 0.25f..3f, ::times, repo::setScrollSpeed)
+    ToggleRow(stringResource(R.string.inertia), s.scrollInertia, repo::setScrollInertia)
+    ToggleRow(stringResource(R.string.natural_vertical), s.naturalVertical, repo::setNaturalVertical)
+    ToggleRow(stringResource(R.string.natural_horizontal), s.naturalHorizontal, repo::setNaturalHorizontal)
 }
 
 private val directionLabels = mapOf(
-    SwipeDirection.UP to "Três dedos para cima",
-    SwipeDirection.DOWN to "Três dedos para baixo",
-    SwipeDirection.LEFT to "Três dedos para a esquerda",
-    SwipeDirection.RIGHT to "Três dedos para a direita",
+    SwipeDirection.UP to R.string.swipe_up,
+    SwipeDirection.DOWN to R.string.swipe_down,
+    SwipeDirection.LEFT to R.string.swipe_left,
+    SwipeDirection.RIGHT to R.string.swipe_right,
 )
 
 @Composable
 private fun GesturesSection(s: Settings, repo: SettingsRepository) {
     var profile by rememberSaveable { mutableStateOf(Profile.LINUX) }
-    SectionTitle("Gestos de três dedos")
-    ChoiceRow("Perfil", Profile.entries.map { it to it.label }, profile, { profile = it })
+    SectionTitle(stringResource(R.string.three_finger_gestures))
+    ChoiceRow(stringResource(R.string.profile), Profile.entries.map { it to it.label }, profile, { profile = it })
     val map = s.shortcutsFor(profile)
     SwipeDirection.entries.forEach { dir ->
         DropdownRow(
-            label = directionLabels.getValue(dir),
+            label = stringResource(directionLabels.getValue(dir)),
             current = map.getValue(dir),
             options = ShortcutPreset.entries,
             text = { it.label },
@@ -150,14 +154,14 @@ private fun GesturesSection(s: Settings, repo: SettingsRepository) {
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (profile == Profile.WINDOWS) {
-            FlatButton("Restaurar padrão", { repo.setShortcuts(Profile.WINDOWS, ShortcutSuggestions.windows) })
+            FlatButton(stringResource(R.string.restore_default), { repo.setShortcuts(Profile.WINDOWS, ShortcutSuggestions.windows) })
         } else {
-            FlatButton("Sugestão KDE", { repo.setShortcuts(Profile.LINUX, ShortcutSuggestions.kde) })
-            FlatButton("Sugestão GNOME", { repo.setShortcuts(Profile.LINUX, ShortcutSuggestions.gnome) })
-            FlatButton("Sugestão Hyprland", { repo.setShortcuts(Profile.LINUX, ShortcutSuggestions.hyprland) })
+            FlatButton(stringResource(R.string.suggestion, "KDE"), { repo.setShortcuts(Profile.LINUX, ShortcutSuggestions.kde) })
+            FlatButton(stringResource(R.string.suggestion, "GNOME"), { repo.setShortcuts(Profile.LINUX, ShortcutSuggestions.gnome) })
+            FlatButton(stringResource(R.string.suggestion, "Hyprland"), { repo.setShortcuts(Profile.LINUX, ShortcutSuggestions.hyprland) })
         }
     }
-    Note("O perfil de cada computador é escolhido na tela de conexão.")
+    Note(stringResource(R.string.profile_note))
 }
 
 @Composable
@@ -167,59 +171,59 @@ private fun VibrationSection(
     hasAmplitude: Boolean,
     onTest: (VibrationStrength) -> Unit,
 ) {
-    SectionTitle("Vibração")
-    ToggleRow("Vibração", s.vibration, repo::setVibration)
+    SectionTitle(stringResource(R.string.section_vibration))
+    ToggleRow(stringResource(R.string.section_vibration), s.vibration, repo::setVibration)
     ChoiceRow(
-        "Intensidade",
-        VibrationStrength.entries.map { it to it.label },
+        stringResource(R.string.strength),
+        VibrationStrength.entries.map { it to stringResource(it.label) },
         s.vibrationStrength,
         repo::setVibrationStrength,
         enabled = s.vibration,
-        trailing = { FlatButton("Testar", { onTest(s.vibrationStrength) }, enabled = s.vibration) },
+        trailing = { FlatButton(stringResource(R.string.test), { onTest(s.vibrationStrength) }, enabled = s.vibration) },
     )
-    if (!hasAmplitude) Note("Este celular não controla a força da vibração; muda só a duração.")
-    SectionTitle("Vibrar em")
-    ToggleRow("Clique esquerdo", s.vibrateLeftClick, repo::setVibrateLeftClick, enabled = s.vibration)
-    ToggleRow("Clique direito", s.vibrateRightClick, repo::setVibrateRightClick, enabled = s.vibration)
-    ToggleRow("Início e fim do arrasto", s.vibrateDrag, repo::setVibrateDrag, enabled = s.vibration)
-    ToggleRow("Gestos de três dedos", s.vibrateSwipe, repo::setVibrateSwipe, enabled = s.vibration)
-    ToggleRow("Conexão e desconexão", s.vibrateConnection, repo::setVibrateConnection, enabled = s.vibration)
+    if (!hasAmplitude) Note(stringResource(R.string.no_amplitude))
+    SectionTitle(stringResource(R.string.vibrate_on))
+    ToggleRow(stringResource(R.string.left_click), s.vibrateLeftClick, repo::setVibrateLeftClick, enabled = s.vibration)
+    ToggleRow(stringResource(R.string.right_click), s.vibrateRightClick, repo::setVibrateRightClick, enabled = s.vibration)
+    ToggleRow(stringResource(R.string.drag), s.vibrateDrag, repo::setVibrateDrag, enabled = s.vibration)
+    ToggleRow(stringResource(R.string.three_finger_gestures), s.vibrateSwipe, repo::setVibrateSwipe, enabled = s.vibration)
+    ToggleRow(stringResource(R.string.connection_events), s.vibrateConnection, repo::setVibrateConnection, enabled = s.vibration)
 }
 
 @Composable
 private fun ScreenSection(s: Settings, repo: SettingsRepository) {
-    SectionTitle("Tela")
-    ToggleRow("Escurecer a tela durante o uso", s.dimScreen, repo::setDimScreen)
+    SectionTitle(stringResource(R.string.section_screen))
+    ToggleRow(stringResource(R.string.dim_screen), s.dimScreen, repo::setDimScreen)
 }
 
 @Composable
 private fun AdvancedSection(s: Settings, repo: SettingsRepository) {
-    SectionTitle("Toque")
-    SliderRow("Movimento máximo de um toque", s.tapSlopDp, 4f..24f, { "${it.roundToInt()} dp" }, repo::setTapSlop)
+    SectionTitle(stringResource(R.string.touch))
+    SliderRow(stringResource(R.string.tap_slop), s.tapSlopDp, 4f..24f, { "${it.roundToInt()} dp" }, repo::setTapSlop)
     SliderRow(
-        "Duração máxima de um toque", s.tapTimeoutMs.toFloat(), 100f..350f,
+        stringResource(R.string.tap_timeout), s.tapTimeoutMs.toFloat(), 100f..350f,
         { "${it.roundToInt()} ms" }, { repo.setTapTimeout(it.roundToInt()) },
     )
-    SliderRow("Zona morta nas bordas", s.edgeDeadZoneDp, 0f..48f, { "${it.roundToInt()} dp" }, repo::setDeadZone)
-    SectionTitle("Envio")
+    SliderRow(stringResource(R.string.dead_zone), s.edgeDeadZoneDp, 0f..48f, { "${it.roundToInt()} dp" }, repo::setDeadZone)
+    SectionTitle(stringResource(R.string.sending))
     ChoiceRow(
-        "Relatórios por segundo",
+        stringResource(R.string.reports_per_second),
         listOf(60 to "60", 100 to "100", 125 to "125"),
         s.reportRateHz,
         repo::setReportRate,
     )
     Spacer(Modifier.height(12.dp))
-    FlatButton("Restaurar padrões", repo::resetAdvanced)
+    FlatButton(stringResource(R.string.restore_defaults), repo::resetAdvanced)
 }
 
 @Composable
 private fun AboutSection() {
-    SectionTitle("Sobre")
-    InfoRow("Versão", "${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_COMMIT})")
-    InfoRow("Fonte", "Inter, SIL Open Font License 1.1")
-    InfoRow("Bluetooth", "Mouse Bluetooth (HID), sem programa no computador")
-    InfoRow("Cabo e Wi-Fi", "Com o Ratatoskr instalado no computador (Linux)")
-    InfoRow("Código", "github.com/Vicente-PIlonetto/Ratatoskr")
+    SectionTitle(stringResource(R.string.section_about))
+    InfoRow(stringResource(R.string.version), "${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_COMMIT})")
+    InfoRow(stringResource(R.string.font), "Inter, SIL Open Font License 1.1")
+    InfoRow("Bluetooth", stringResource(R.string.about_bt))
+    InfoRow(stringResource(R.string.cable_and_wifi), stringResource(R.string.about_cable))
+    InfoRow(stringResource(R.string.source_code), "github.com/Vicente-PIlonetto/Ratatoskr")
 }
 
 @Composable
@@ -229,14 +233,14 @@ fun DiagnosticsScreen(state: app.ratatoskr.bt.HidState, netState: app.ratatoskr.
             .verticalScroll(rememberScrollState()),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Diagnóstico", style = Type.title, modifier = Modifier.weight(1f))
-            FlatButton("Voltar", onBack)
+            Text(stringResource(R.string.diagnostics), style = Type.title, modifier = Modifier.weight(1f))
+            FlatButton(stringResource(R.string.back), onBack)
         }
         Spacer(Modifier.height(12.dp))
         Text(Diagnostics.verdict(state), style = Type.body.copy(color = Diagnostics.verdictColor(state)))
         Spacer(Modifier.height(12.dp))
         Diagnostics.rows(state).forEach { (k, v) -> InfoRow(k, v) }
-        SectionTitle("Cabo e Wi-Fi")
+        SectionTitle(stringResource(R.string.cable_and_wifi))
         Diagnostics.netRows(netState).forEach { (k, v) -> InfoRow(k, v) }
     }
 }

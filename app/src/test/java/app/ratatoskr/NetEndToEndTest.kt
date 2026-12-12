@@ -80,7 +80,7 @@ class NetEndToEndTest {
         val cablePort = freeTcpPort()
         start("--config", config, "run", "--port", "$udpPort", "--cable-port", "$cablePort",
             "--dry-run", "--auto-accept-pairing", "--no-gui", "--no-usb", "--no-control")
-        assertTrue(waitFor { output.any { it.startsWith("Escutando") } })
+        assertTrue(waitFor { output.any { it.startsWith("Listening") } })
         val pc = Endpoint.Udp(InetSocketAddress(localhost, udpPort))
 
         // ---------- Wi-Fi (UDP)
@@ -92,26 +92,26 @@ class NetEndToEndTest {
         wifi.client.startPairing(pc, "Celular de teste")
         assertTrue("pareou", wifi.paired.await(10, TimeUnit.SECONDS))
         assertTrue("o computador mostrou o mesmo código: $output",
-            output.any { it.contains("Código ${wifi.code}") })
+            output.any { it.contains("Code ${wifi.code}") })
 
         wifi.client.connect(pc, wifi.key!!)
         assertTrue("conectou", wifi.connected.await(5, TimeUnit.SECONDS))
 
         wifi.client.sendReports(listOf(HidReports.mouse(1, 5, -3, 2, 0)), important = true)
-        assertTrue(waitFor { output.any { it.contains("código=272 valor=1") } }) // BTN_LEFT
-        assertTrue(output.any { it.contains("código=0 valor=5") })              // REL_X
-        assertTrue(output.any { it.contains("código=1 valor=-3") })             // REL_Y
-        assertTrue(output.any { it.contains("código=11 valor=20") })            // REL_WHEEL_HI_RES
+        assertTrue(waitFor { output.any { it.contains("code=272 value=1") } }) // BTN_LEFT
+        assertTrue(output.any { it.contains("code=0 value=5") })              // REL_X
+        assertTrue(output.any { it.contains("code=1 value=-3") })             // REL_Y
+        assertTrue(output.any { it.contains("code=11 value=20") })            // REL_WHEEL_HI_RES
 
         KeyCombo(KeyCodes.MOD_GUI, KeyCodes.TAB).reports().forEach { wifi.client.sendReports(listOf(it), true) }
-        assertTrue(waitFor { output.any { it.contains("código=125 valor=1") } }) // KEY_LEFTMETA
-        assertTrue(waitFor { output.any { it.contains("código=15 valor=0") } })  // KEY_TAB solto
+        assertTrue(waitFor { output.any { it.contains("code=125 value=1") } }) // KEY_LEFTMETA
+        assertTrue(waitFor { output.any { it.contains("code=15 value=0") } })  // KEY_TAB solto
 
         wifi.client.ping(0, ByteArray(8))
         assertTrue("pong", wifi.pong.await(3, TimeUnit.SECONDS))
-        assertTrue(waitFor { output.any { it.contains("código=272 valor=0") } }) // o ping solta o botão
+        assertTrue(waitFor { output.any { it.contains("code=272 value=0") } }) // o ping solta o botão
         wifi.client.disconnect()
-        assertTrue(waitFor { output.any { it.contains("desconectou") } })
+        assertTrue(waitFor { output.any { it.contains("Celular de teste disconnected.") } })
 
         // ---------- Cabo (TCP local, o que o adb reverse entrega)
         val sock = Socket()
@@ -125,12 +125,12 @@ class NetEndToEndTest {
 
         cable.client.connect(Endpoint.Cable, wifi.key!!)
         assertTrue("conectou pelo cabo", cable.connected.await(5, TimeUnit.SECONDS))
-        assertTrue(waitFor { output.any { it.contains("conectado por cabo (adb)") } })
+        assertTrue(waitFor { output.any { it.contains("connected via cable (adb)") } })
         cable.client.sendReports(listOf(HidReports.mouse(0, 42, 0, 0, 0)), important = false)
-        assertTrue(waitFor { output.any { it.contains("código=0 valor=42") } })
+        assertTrue(waitFor { output.any { it.contains("code=0 value=42") } })
 
         sock.close()
-        assertTrue(waitFor { output.any { it.contains("cabo desconectado") } })
+        assertTrue(waitFor { output.any { it.contains("cable disconnected") } })
         wifi.client.close()
     }
 }

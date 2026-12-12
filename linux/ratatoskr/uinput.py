@@ -57,7 +57,7 @@ class Device:
     def emit(self, etype, code, value):
         if self.dry_run:
             if etype != EV_SYN:
-                print(f"[{self.name}] tipo={etype} código={code} valor={value}", flush=True)
+                print(f"[{self.name}] type={etype} code={code} value={value}", flush=True)
             return
         os.write(self.fd, struct.pack("llHHi", 0, 0, etype, code, value))
 
