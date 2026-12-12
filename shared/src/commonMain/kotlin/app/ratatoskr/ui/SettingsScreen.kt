@@ -144,7 +144,12 @@ fun SettingsScreen(
     }
 }
 
-private fun times(v: Float) = "%.2f×".format(v)
+/** "1.50×" (vírgula em português, como o String.format fazia). */
+private fun times(v: Float): String {
+    val c = (v * 100).roundToInt()
+    val sep = if (androidx.compose.ui.text.intl.Locale.current.language == "pt") ',' else '.'
+    return "${c / 100}$sep${(c % 100).toString().padStart(2, '0')}×"
+}
 private fun percent(v: Float) = "${(v * 100).roundToInt()}%"
 
 @Composable
