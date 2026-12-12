@@ -83,9 +83,10 @@ object Diagnostics {
     }
 
     @Composable
-    fun rows(s: HidState): List<Pair<String, String>> = listOf(
-        systemRow(),
-        stringResource(Res.string.model) to deviceModel(),
+    fun deviceRows(): List<Pair<String, String>> = listOf(systemRow(), stringResource(Res.string.model) to deviceModel())
+
+    @Composable
+    fun rows(s: HidState): List<Pair<String, String>> = deviceRows() + listOf(
         stringResource(Res.string.bt_permission) to stringResource(if (s.permissionsGranted) Res.string.granted else Res.string.denied),
         "Bluetooth" to stringResource(if (s.bluetoothOn) Res.string.on else Res.string.off),
         "BluetoothHidDevice" to stringResource(

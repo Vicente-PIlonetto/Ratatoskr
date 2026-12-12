@@ -89,7 +89,8 @@ data class ComputerItem(
 
 @Composable
 fun ConnectionScreen(
-    hidState: HidState,
+    /** null onde não há Bluetooth HID (iPad): a tela esconde o Bluetooth. */
+    hidState: HidState?,
     message: UiText?,
     items: List<ComputerItem>,
     activeLink: Link,
@@ -116,7 +117,7 @@ fun ConnectionScreen(
             Text(stringResource(Res.string.computers), style = Type.title)
             Spacer(Modifier.height(6.dp))
             if (message != null) Text(message.asString(), style = Type.body)
-            BluetoothLine(hidState, onRequestPermissions, onEnableBluetooth)
+            if (hidState != null) BluetoothLine(hidState, onRequestPermissions, onEnableBluetooth)
             if (pairingHint) Note(stringResource(Res.string.pairing_hint))
             Spacer(Modifier.height(8.dp))
             if (items.isEmpty()) {
@@ -127,7 +128,7 @@ fun ConnectionScreen(
                     items(items, key = { it.key }) { item ->
                         ComputerRow(
                             item = item,
-                            canConnectBluetooth = hidState.registered,
+                            canConnectBluetooth = hidState?.registered == true,
                             onConnect = { onConnect(item) },
                             onDisconnect = { onDisconnect(item) },
                             onPair = { onPairWifi(item) },
@@ -142,10 +143,12 @@ fun ConnectionScreen(
         Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val connected = activeLink == Link.CONNECTED
             FlatButton(stringResource(Res.string.open_trackpad), onOpenTrackpad, Modifier.fillMaxWidth(), enabled = connected, active = connected)
-            FlatButton(
-                stringResource(Res.string.pair_new), onPairBluetooth, Modifier.fillMaxWidth(),
-                enabled = hidState.permissionsGranted && hidState.bluetoothOn && hidState.registered,
-            )
+            if (hidState != null) {
+                FlatButton(
+                    stringResource(Res.string.pair_new), onPairBluetooth, Modifier.fillMaxWidth(),
+                    enabled = hidState.permissionsGranted && hidState.bluetoothOn && hidState.registered,
+                )
+            }
             FlatButton(stringResource(Res.string.add_by_address), { addressOpen = true }, Modifier.fillMaxWidth())
             FlatButton(stringResource(Res.string.settings), onSettings, Modifier.fillMaxWidth())
             FlatButton(stringResource(Res.string.diagnostics), onDiagnostics, Modifier.fillMaxWidth())

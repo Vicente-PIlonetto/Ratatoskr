@@ -1,0 +1,48 @@
+# Projeto do Xcode gerado pelo XcodeGen (o CI roda "xcodegen generate" aqui).
+name: Ratatoskr
+options:
+  bundleIdPrefix: app.ratatoskr
+  deploymentTarget:
+    iOS: "15.0"
+  developmentLanguage: en
+targets:
+  Ratatoskr:
+    type: application
+    platform: iOS
+    sources: [iosApp]
+    scheme: {}
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Ratatoskr
+        CFBundleShortVersionString: "0.4.0"
+        CFBundleVersion: "5"
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, pt]
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        CADisableMinimumFrameDurationOnPhone: true
+        NSLocalNetworkUsageDescription: Ratatoskr looks for the Ratatoskr program on your computers and sends them the pointer and the keys.
+        NSBonjourServices: [_ratatoskr._udp]
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.ratatoskr
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: ["-framework", "Shared"]
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+    preBuildScripts:
+      - name: Compile the Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

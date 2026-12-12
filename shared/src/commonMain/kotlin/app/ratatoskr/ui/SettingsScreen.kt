@@ -288,7 +288,7 @@ private fun AboutSection(appVersion: String) {
 }
 
 @Composable
-fun DiagnosticsScreen(state: app.ratatoskr.bt.HidState, netState: app.ratatoskr.net.NetState, onBack: () -> Unit) {
+fun DiagnosticsScreen(state: app.ratatoskr.bt.HidState?, netState: app.ratatoskr.net.NetState, onBack: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(Palette.Pad).padding(horizontal = 28.dp, vertical = 20.dp)
             .verticalScroll(rememberScrollState()),
@@ -298,10 +298,15 @@ fun DiagnosticsScreen(state: app.ratatoskr.bt.HidState, netState: app.ratatoskr.
             FlatButton(stringResource(Res.string.back), onBack)
         }
         Spacer(Modifier.height(12.dp))
-        Text(Diagnostics.verdict(state), style = Type.body.copy(color = Diagnostics.verdictColor(state)))
-        Spacer(Modifier.height(12.dp))
-        Diagnostics.rows(state).forEach { (k, v) -> InfoRow(k, v) }
-        SectionTitle(stringResource(Res.string.cable_and_wifi))
+        if (state != null) {
+            Text(Diagnostics.verdict(state), style = Type.body.copy(color = Diagnostics.verdictColor(state)))
+            Spacer(Modifier.height(12.dp))
+            Diagnostics.rows(state).forEach { (k, v) -> InfoRow(k, v) }
+            SectionTitle(stringResource(Res.string.cable_and_wifi))
+        } else {
+            Diagnostics.deviceRows().forEach { (k, v) -> InfoRow(k, v) }
+            Spacer(Modifier.height(12.dp))
+        }
         Diagnostics.netRows(netState).forEach { (k, v) -> InfoRow(k, v) }
     }
 }
