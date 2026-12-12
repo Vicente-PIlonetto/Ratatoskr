@@ -13,6 +13,7 @@ import time
 from . import protocol as p
 from . import system
 from .usb import CableWatcher
+from .ios import IosWatcher
 
 SESSION_TIMEOUT = 5.0
 PAIR_TIMEOUT = 120.0
@@ -41,7 +42,7 @@ class UdpRoute:
 
 
 class StreamRoute:
-    """Cabo: conexão TCP vinda do adb reverse."""
+    """Cabo: conexão TCP vinda do adb reverse ou do usbmuxd (iPad)."""
     kind = "cable"
 
     def __init__(self, conn, label):
@@ -99,6 +100,7 @@ class Daemon:
         self.tcp.listen(4)
         self.cable = CableWatcher(config, cable_port, self._on_accessory_packet, self._on_accessory_close,
                                   self.broadcast, log) if usb else None
+        self.ios = IosWatcher(self._on_ios_stream, self.broadcast, log) if usb else None
         self.control_enabled = control
 
     # ------------------------------------------------------------ laços
@@ -110,6 +112,8 @@ class Daemon:
             threading.Thread(target=self._control_loop, daemon=True).start()
         if self.cable:
             self.cable.start()
+        if self.ios:
+            self.ios.start()
         while True:
             try:
                 self.udp.settimeout(0.5)
@@ -125,8 +129,11 @@ class Daemon:
             conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             threading.Thread(target=self._tcp_conn, args=(conn,), daemon=True).start()
 
-    def _tcp_conn(self, conn):
-        route = StreamRoute(conn, "cable (adb)")
+    def _on_ios_stream(self, conn, label, done):
+        threading.Thread(target=self._tcp_conn, args=(conn, label, done), daemon=True).start()
+
+    def _tcp_conn(self, conn, label="cable (adb)", done=None):
+        route = StreamRoute(conn, label)
         de = p.Deframer()
         try:
             while True:
@@ -140,6 +147,8 @@ class Daemon:
         finally:
             conn.close()
             self._route_closed(route)
+            if done:
+                done()
 
     def _on_accessory_packet(self, pkt, link):
         route = getattr(link, "route", None)
@@ -358,7 +367,7 @@ class Daemon:
             "session": {"phone": s["name"], "via": s["route"].label} if s else None,
             "pairing": {"name": pr["name"], "code": pr["code"], "accepted": pr["accepted"]} if pr else None,
             "phones": [{"id": k, "name": v.get("name", "phone")} for k, v in self.config.phones.items()],
-            "cable": self.cable.status() if self.cable else None,
+            "cable": {**(self.cable.status() if self.cable else {}), **(self.ios.status() if self.ios else {})} or None,
             "seen_remote_udp": bool(self.config.get("seen_remote_udp")),
             "firewall_confirmed": bool(self.config.get("firewall_confirmed")),
         }

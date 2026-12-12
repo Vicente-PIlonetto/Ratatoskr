@@ -263,7 +263,11 @@ class Window(Adw.ApplicationWindow):
         else:
             self.row_firewall.set_subtitle(_("ufw may be blocking Wi-Fi"))
         cable = st.get("cable") or {}
-        if cable.get("adb"):
+        if cable.get("ios"):
+            self.row_cable.set_subtitle(_("iPad on the cable"))
+        elif cable.get("ios_needs_trust"):
+            self.row_cable.set_subtitle(_("On the iPad, tap Trust this computer"))
+        elif cable.get("adb"):
             self.row_cable.set_subtitle(_("Phone on the cable, via adb"))
         elif cable.get("accessory"):
             self.row_cable.set_subtitle(_("Phone on the cable, accessory mode"))

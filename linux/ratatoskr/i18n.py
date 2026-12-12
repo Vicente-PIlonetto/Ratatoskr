@@ -41,6 +41,9 @@ PT = {
     "{fixes}. Asks for the password once.": "{fixes}. Pede a senha uma vez.",
     "cable (adb)": "cabo (adb)",
     "cable (accessory)": "cabo (modo acessório)",
+    "cable (iPad)": "cabo (iPad)",
+    "iPad on the cable": "iPad no cabo",
+    "On the iPad, tap Trust this computer": "No iPad, toque em Confiar neste computador",
     "Nothing to fix.": "Nada a corrigir.",
     "Fixed.": "Corrigido.",
     "No permission for /dev/uinput. Open the Ratatoskr window and use Fix.":
