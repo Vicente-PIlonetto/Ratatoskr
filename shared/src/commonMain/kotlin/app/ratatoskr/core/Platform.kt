@@ -17,3 +17,9 @@ expect fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray
 
 /** Bytes de um gerador criptográfico do sistema. */
 expect fun secureRandomBytes(count: Int): ByteArray
+
+/** Dorme a thread atual por [nanos] nanossegundos. */
+expect fun sleepNanos(nanos: Long)
+
+/** Prioridade alta para a thread que envia os relatórios. */
+expect fun boostCurrentThread()

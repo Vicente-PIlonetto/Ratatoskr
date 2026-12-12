@@ -1,10 +1,14 @@
 package app.ratatoskr.ui
 
-import app.ratatoskr.R
-import androidx.compose.ui.res.stringResource
-import android.app.Activity
-import android.os.SystemClock
-import android.view.WindowManager
+import app.ratatoskr.resources.Res
+import app.ratatoskr.resources.computers
+import app.ratatoskr.resources.connected
+import app.ratatoskr.resources.connected_via
+import app.ratatoskr.resources.connecting
+import app.ratatoskr.resources.disconnected
+import app.ratatoskr.resources.reconnecting
+import app.ratatoskr.resources.settings
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -41,7 +44,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import app.ratatoskr.bt.Link
@@ -61,21 +63,8 @@ fun TrackpadScreen(
     onComputers: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    val activity = LocalContext.current as Activity
     val keepOn = link == Link.CONNECTED || link == Link.RECONNECTING
-    DisposableEffect(keepOn, settings.dimScreen) {
-        val w = activity.window
-        if (keepOn) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        w.attributes = w.attributes.apply {
-            screenBrightness = if (settings.dimScreen && keepOn) 0.02f
-            else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-        }
-        onDispose {
-            w.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            w.attributes = w.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
-        }
-    }
+    ScreenAwake(keepOn, settings.dimScreen)
 
     Box(Modifier.fillMaxSize().background(Palette.Pad)) {
         Column(Modifier.fillMaxSize()) {
@@ -97,10 +86,10 @@ fun TrackpadScreen(
 @Composable
 private fun BoxScope.StatusBar(link: Link, deviceName: String?, via: String?, onComputers: () -> Unit, onSettings: () -> Unit, alignBottom: Boolean) {
     val status = when (link) {
-        Link.CONNECTED -> if (via != null) stringResource(R.string.connected_via, via) else stringResource(R.string.connected)
-        Link.CONNECTING -> stringResource(R.string.connecting)
-        Link.RECONNECTING -> stringResource(R.string.reconnecting)
-        Link.IDLE -> stringResource(R.string.disconnected)
+        Link.CONNECTED -> if (via != null) stringResource(Res.string.connected_via, via) else stringResource(Res.string.connected)
+        Link.CONNECTING -> stringResource(Res.string.connecting)
+        Link.RECONNECTING -> stringResource(Res.string.reconnecting)
+        Link.IDLE -> stringResource(Res.string.disconnected)
     }
     Row(
         Modifier
@@ -116,8 +105,8 @@ private fun BoxScope.StatusBar(link: Link, deviceName: String?, via: String?, on
             style = Type.tiny.copy(color = if (link == Link.CONNECTED) Palette.Olive else Palette.Text),
             modifier = Modifier.padding(end = 6.dp),
         )
-        BarButton(stringResource(R.string.computers), onComputers)
-        BarButton(stringResource(R.string.settings), onSettings)
+        BarButton(stringResource(Res.string.computers), onComputers)
+        BarButton(stringResource(Res.string.settings), onSettings)
     }
 }
 
@@ -146,7 +135,7 @@ private fun TouchSurface(engine: TrackpadEngine, settings: Settings, modifier: M
     Box(
         modifier
             .padding(6.dp)
-            .systemGestureExclusion()
+            .excludeSystemGestures()
             .clip(RoundedCornerShape(14.dp))
             .border(1.dp, Palette.Outline, RoundedCornerShape(14.dp))
             .onSizeChanged {
@@ -171,11 +160,12 @@ private fun TouchSurface(engine: TrackpadEngine, settings: Settings, modifier: M
                     while (true) {
                         val event = withTimeoutOrNull(16L) { awaitPointerEvent() }
                         if (event == null) {
-                            engine.handle(recognizer.tick(SystemClock.uptimeMillis()))
+                            engine.handle(recognizer.tick(uptimeMillis()))
                             continue
                         }
                         val pressed = event.changes.filter { it.pressed }
-                        val time = event.changes.maxOfOrNull { it.uptimeMillis } ?: SystemClock.uptimeMillis()
+                        // O relógio é o mesmo do tick acima (o das tocadas varia entre plataformas).
+                        val time = uptimeMillis()
                         val pointers = pressed.map {
                             Pointer(it.id.value, it.position.x / density, it.position.y / density)
                         }

@@ -1,7 +1,13 @@
 package app.ratatoskr.ui
 
-import app.ratatoskr.R
-import androidx.compose.ui.res.stringResource
+import app.ratatoskr.resources.Res
+import app.ratatoskr.resources.cable_unpaired
+import app.ratatoskr.resources.computer
+import app.ratatoskr.resources.out_of_range
+import app.ratatoskr.resources.route_cable_title
+import app.ratatoskr.resources.wifi_unpaired
+import app.ratatoskr.BuildConfig
+import org.jetbrains.compose.resources.stringResource
 import android.bluetooth.BluetoothAdapter
 import android.content.Intent
 import android.hardware.usb.UsbAccessory
@@ -57,15 +63,15 @@ class MainActivity : ComponentActivity() {
         if (intent?.action != UsbManager.ACTION_USB_ACCESSORY_ATTACHED) return
         @Suppress("DEPRECATION")
         val acc: UsbAccessory? = intent.getParcelableExtra(UsbManager.EXTRA_ACCESSORY)
-        acc?.let { app.net.attachAccessory(it) }
+        acc?.let { app.netPlatform.attachAccessory(it) }
     }
 
     override fun onStart() {
         super.onStart()
         app.hid.start()
-        app.net.start()
+        app.net.start(onReady = app.netPlatform::onReady)
         app.net.setForeground(true)
-        app.net.checkAccessories()
+        app.netPlatform.checkAccessories()
     }
 
     override fun onStop() {
@@ -132,13 +138,13 @@ private fun Root(app: RatatoskrApp) {
     val btDevices = remember(hidState.bondedVersion, hidState.link, hidState.permissionsGranted, hidState.bluetoothOn, hidState.registered) {
         hid.bondedDevices()
     }
-    val cableTitle = stringResource(R.string.route_cable_title)
+    val cableTitle = stringResource(Res.string.route_cable_title)
     val items = buildList {
         val btAddrs = btDevices.map { it.address.uppercase() }.toSet()
         settings.netComputers.forEach { c ->
             val routes = buildList {
                 if (netState.cable?.pcId == c.id) add(cableTitle)
-                if (c.btAddress != null && c.btAddress.uppercase() in btAddrs) add("Bluetooth")
+                if (c.btAddress?.uppercase()?.let { it in btAddrs } == true) add("Bluetooth")
                 if (netState.discovered.any { it.id == c.id }) add("Wi-Fi")
             }
             val netLink = if (netState.computer?.address == c.deviceKey) netState.link else Link.IDLE
@@ -146,7 +152,7 @@ private fun Root(app: RatatoskrApp) {
             add(
                 ComputerItem(
                     key = c.deviceKey, name = c.name, transport = Transport.RATATOSKR,
-                    detail = routes.joinToString(" · ").ifEmpty { stringResource(R.string.out_of_range) },
+                    detail = routes.joinToString(" · ").ifEmpty { stringResource(Res.string.out_of_range) },
                     link = if (netLink != Link.IDLE) netLink else btLink,
                     via = if (netLink != Link.IDLE) netState.route?.let { stringResource(it.label) } else if (btLink != Link.IDLE) "Bluetooth" else null,
                     paired = true, profile = settings.profileFor(c.deviceKey),
@@ -157,8 +163,8 @@ private fun Root(app: RatatoskrApp) {
         if (cable?.pcId != null && settings.netComputers.none { it.id == cable.pcId }) {
             add(
                 ComputerItem(
-                    key = "net:${cable.pcId}", name = cable.pcName ?: stringResource(R.string.computer), transport = Transport.RATATOSKR,
-                    detail = stringResource(R.string.cable_unpaired), link = Link.IDLE, via = null,
+                    key = "net:${cable.pcId}", name = cable.pcName ?: stringResource(Res.string.computer), transport = Transport.RATATOSKR,
+                    detail = stringResource(Res.string.cable_unpaired), link = Link.IDLE, via = null,
                     paired = false, profile = settings.profileFor("net:${cable.pcId}"),
                 ),
             )
@@ -167,7 +173,7 @@ private fun Root(app: RatatoskrApp) {
             add(
                 ComputerItem(
                     key = "net:${d.id}", name = d.name, transport = Transport.RATATOSKR,
-                    detail = stringResource(R.string.wifi_unpaired), link = Link.IDLE, via = null,
+                    detail = stringResource(Res.string.wifi_unpaired), link = Link.IDLE, via = null,
                     paired = false, profile = settings.profileFor("net:${d.id}"),
                 ),
             )
@@ -239,6 +245,7 @@ private fun Root(app: RatatoskrApp) {
                     onTestVibration = app.haptics::test,
                     onDiagnostics = { go(Screen.DIAGNOSTICS) },
                     onBack = ::back,
+                    appVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.GIT_COMMIT})",
                 )
                 Screen.DIAGNOSTICS -> DiagnosticsScreen(hidState, netState, onBack = ::back)
                 Screen.TRACKPAD -> Unit

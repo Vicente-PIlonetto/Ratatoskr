@@ -1,7 +1,10 @@
 package app.ratatoskr.data
 
-import app.ratatoskr.R
-import androidx.annotation.StringRes
+import app.ratatoskr.resources.Res
+import app.ratatoskr.resources.medium
+import app.ratatoskr.resources.strong
+import app.ratatoskr.resources.weak
+import org.jetbrains.compose.resources.StringResource
 import app.ratatoskr.core.engine.EngineSettings
 import app.ratatoskr.core.gesture.GestureConfig
 import app.ratatoskr.core.gesture.SwipeDirection
@@ -22,7 +25,7 @@ data class NetComputer(
     val deviceKey: String get() = "net:$id"
 }
 
-enum class VibrationStrength(@StringRes val label: Int) { WEAK(R.string.weak), MEDIUM(R.string.medium), STRONG(R.string.strong) }
+enum class VibrationStrength(val label: StringResource) { WEAK(Res.string.weak), MEDIUM(Res.string.medium), STRONG(Res.string.strong) }
 
 data class Settings(
     // Trackpad

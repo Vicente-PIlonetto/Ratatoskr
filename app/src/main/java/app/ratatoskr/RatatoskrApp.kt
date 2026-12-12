@@ -1,6 +1,14 @@
 package app.ratatoskr
 
 import android.app.Application
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.preferencesDataStore
+import app.ratatoskr.resources.Res
+import app.ratatoskr.resources.notif_connected_to
+import app.ratatoskr.resources.notif_reconnecting_to
+import org.jetbrains.compose.resources.getString as loadString
 import app.ratatoskr.bt.ConnectionService
 import app.ratatoskr.bt.Haptics
 import app.ratatoskr.bt.HidManager
@@ -12,6 +20,7 @@ import app.ratatoskr.core.hid.ReportAggregator
 import app.ratatoskr.core.shortcuts.ShortcutMapper
 import app.ratatoskr.data.NetComputer
 import app.ratatoskr.data.SettingsRepository
+import app.ratatoskr.net.AndroidNet
 import app.ratatoskr.net.NetManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +30,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("settings")
 
 /**
  * Liga os três caminhos com uma prioridade: cabo, Bluetooth, Wi-Fi.
@@ -39,15 +50,22 @@ class RatatoskrApp : Application() {
     lateinit var hid: HidManager
         private set
     lateinit var net: NetManager
+    lateinit var netPlatform: AndroidNet
         private set
 
     override fun onCreate() {
         super.onCreate()
-        settings = SettingsRepository(this, scope)
+        settings = SettingsRepository(dataStore, scope)
         haptics = Haptics(this) { settings.settings.value }
         engine = TrackpadEngine(aggregator, ::shortcutFor, haptics::onFeedback)
         hid = HidManager(this, settings, haptics, scope, aggregator, engine) { net.disconnectIfActive() }
-        net = NetManager(this, settings, haptics, scope, aggregator, engine) { hid.disconnectIfActive() }
+        netPlatform = AndroidNet(this)
+        net = NetManager(
+            netPlatform, settings, scope, aggregator, engine,
+            onBeforeConnect = { hid.disconnectIfActive() },
+            onConnectionFeedback = haptics::connection,
+        )
+        netPlatform.net = net
         net.onCableLost = ::fallbackFromCable
 
         scope.launch { settings.flow.collect { engine.settings = it.engineSettings() } }
@@ -65,10 +83,10 @@ class RatatoskrApp : Application() {
         scope.launch {
             combine(hid.state, net.state) { h, n ->
                 when {
-                    n.link == Link.CONNECTED -> getString(R.string.notif_connected_to, n.computer?.name, n.route?.let { getString(it.label) })
-                    n.link == Link.RECONNECTING -> getString(R.string.notif_reconnecting_to, n.computer?.name)
-                    h.link == Link.CONNECTED -> getString(R.string.notif_connected_to, h.device?.name, "Bluetooth")
-                    h.link == Link.RECONNECTING -> getString(R.string.notif_reconnecting_to, h.device?.name)
+                    n.link == Link.CONNECTED -> loadString(Res.string.notif_connected_to, n.computer?.name.orEmpty(), n.route?.let { loadString(it.label) }.orEmpty())
+                    n.link == Link.RECONNECTING -> loadString(Res.string.notif_reconnecting_to, n.computer?.name.orEmpty())
+                    h.link == Link.CONNECTED -> loadString(Res.string.notif_connected_to, h.device?.name.orEmpty(), "Bluetooth")
+                    h.link == Link.RECONNECTING -> loadString(Res.string.notif_reconnecting_to, h.device?.name.orEmpty())
                     else -> null
                 }
             }.distinctUntilChanged().collect { text ->
@@ -84,7 +102,7 @@ class RatatoskrApp : Application() {
             if (hid.state.value.link != Link.IDLE || net.state.value.link != Link.IDLE) return@launch
             val s = settings.load()
             val last = s.lastDevice ?: return@launch
-            val c = s.netComputers.firstOrNull { it.deviceKey == last || (it.btAddress != null && it.btAddress == last) }
+            val c = s.netComputers.firstOrNull { it.deviceKey == last || (it.btAddress?.let { bt -> bt == last } == true) }
                 ?: return@launch // Bluetooth puro: o HidManager reconecta sozinho
             connectBest(c)
         }
@@ -94,7 +112,7 @@ class RatatoskrApp : Application() {
     fun connectBest(c: NetComputer) {
         when {
             net.cableComputer()?.id == c.id -> net.connect(c.id)
-            c.btAddress != null && hid.canConnect(c.btAddress) -> hid.connect(c.btAddress)
+            c.btAddress?.let(hid::canConnect) == true -> hid.connect(c.btAddress!!)
             else -> net.connect(c.id)
         }
     }

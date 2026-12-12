@@ -23,7 +23,7 @@ chmod 755 "$bin"
 
 # Inter font (same as the app) and icon
 mkdir -p "$HOME/.local/share/fonts/ratatoskr"
-cp "$dir/../app/src/main/res/font/"inter_*.ttf "$HOME/.local/share/fonts/ratatoskr/"
+cp "$dir/../shared/src/commonMain/composeResources/font/"inter_*.ttf "$HOME/.local/share/fonts/ratatoskr/"
 fc-cache -f "$HOME/.local/share/fonts/ratatoskr" >/dev/null 2>&1 || true
 install -Dm644 "$dir/ratatoskr.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/ratatoskr.svg"
 

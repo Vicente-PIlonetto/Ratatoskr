@@ -1,7 +1,38 @@
 package app.ratatoskr.ui
 
-import app.ratatoskr.R
-import androidx.compose.ui.res.stringResource
+import app.ratatoskr.resources.Res
+import app.ratatoskr.resources.add_by_address
+import app.ratatoskr.resources.address_note
+import app.ratatoskr.resources.allow
+import app.ratatoskr.resources.bt_off
+import app.ratatoskr.resources.bt_permission_denied
+import app.ratatoskr.resources.bt_unsupported_use_cable
+import app.ratatoskr.resources.cancel
+import app.ratatoskr.resources.check_code
+import app.ratatoskr.resources.codes_match
+import app.ratatoskr.resources.computers
+import app.ratatoskr.resources.computers_note
+import app.ratatoskr.resources.confirm_on_computer
+import app.ratatoskr.resources.connect
+import app.ratatoskr.resources.connected
+import app.ratatoskr.resources.connected_via
+import app.ratatoskr.resources.connecting
+import app.ratatoskr.resources.diagnostics
+import app.ratatoskr.resources.disconnect
+import app.ratatoskr.resources.forget
+import app.ratatoskr.resources.no_computers
+import app.ratatoskr.resources.open_trackpad
+import app.ratatoskr.resources.pair
+import app.ratatoskr.resources.pair_new
+import app.ratatoskr.resources.pair_with
+import app.ratatoskr.resources.pairing_hint
+import app.ratatoskr.resources.reconnecting
+import app.ratatoskr.resources.route_cable
+import app.ratatoskr.resources.search
+import app.ratatoskr.resources.settings
+import app.ratatoskr.resources.turn_on_bt
+import app.ratatoskr.resources.waiting_computer
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +81,7 @@ data class ComputerItem(
     /** Caminhos disponíveis agora, ex.: "Cabo · Wi-Fi · Bluetooth". */
     val detail: String,
     val link: Link,
-    /** Por onde está conectado, ex.: stringResource(R.string.route_cable). */
+    /** Por onde está conectado, ex.: stringResource(Res.string.route_cable). */
     val via: String?,
     val paired: Boolean,
     val profile: Profile,
@@ -59,7 +90,7 @@ data class ComputerItem(
 @Composable
 fun ConnectionScreen(
     hidState: HidState,
-    message: String?,
+    message: UiText?,
     items: List<ComputerItem>,
     activeLink: Link,
     pairingHint: Boolean,
@@ -82,15 +113,15 @@ fun ConnectionScreen(
     var addressOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize().background(Palette.Pad).padding(horizontal = 28.dp, vertical = 20.dp)) {
         Column(Modifier.weight(1f).fillMaxSize()) {
-            Text(stringResource(R.string.computers), style = Type.title)
+            Text(stringResource(Res.string.computers), style = Type.title)
             Spacer(Modifier.height(6.dp))
-            if (message != null) Text(message, style = Type.body)
+            if (message != null) Text(message.asString(), style = Type.body)
             BluetoothLine(hidState, onRequestPermissions, onEnableBluetooth)
-            if (pairingHint) Note(stringResource(R.string.pairing_hint))
+            if (pairingHint) Note(stringResource(Res.string.pairing_hint))
             Spacer(Modifier.height(8.dp))
             if (items.isEmpty()) {
-                Text(stringResource(R.string.no_computers), style = Type.body)
-                Note(stringResource(R.string.computers_note))
+                Text(stringResource(Res.string.no_computers), style = Type.body)
+                Note(stringResource(Res.string.computers_note))
             } else {
                 LazyColumn(Modifier.fillMaxWidth()) {
                     items(items, key = { it.key }) { item ->
@@ -110,14 +141,14 @@ fun ConnectionScreen(
         Spacer(Modifier.width(24.dp))
         Column(Modifier.width(240.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val connected = activeLink == Link.CONNECTED
-            FlatButton(stringResource(R.string.open_trackpad), onOpenTrackpad, Modifier.fillMaxWidth(), enabled = connected, active = connected)
+            FlatButton(stringResource(Res.string.open_trackpad), onOpenTrackpad, Modifier.fillMaxWidth(), enabled = connected, active = connected)
             FlatButton(
-                stringResource(R.string.pair_new), onPairBluetooth, Modifier.fillMaxWidth(),
+                stringResource(Res.string.pair_new), onPairBluetooth, Modifier.fillMaxWidth(),
                 enabled = hidState.permissionsGranted && hidState.bluetoothOn && hidState.registered,
             )
-            FlatButton(stringResource(R.string.add_by_address), { addressOpen = true }, Modifier.fillMaxWidth())
-            FlatButton(stringResource(R.string.settings), onSettings, Modifier.fillMaxWidth())
-            FlatButton(stringResource(R.string.diagnostics), onDiagnostics, Modifier.fillMaxWidth())
+            FlatButton(stringResource(Res.string.add_by_address), { addressOpen = true }, Modifier.fillMaxWidth())
+            FlatButton(stringResource(Res.string.settings), onSettings, Modifier.fillMaxWidth())
+            FlatButton(stringResource(Res.string.diagnostics), onDiagnostics, Modifier.fillMaxWidth())
         }
     }
     if (addressOpen) AddressDialog(onDismiss = { addressOpen = false }, onSubmit = { addressOpen = false; onAddAddress(it) })
@@ -127,11 +158,11 @@ fun ConnectionScreen(
 @Composable
 private fun BluetoothLine(state: HidState, onPermissions: () -> Unit, onEnableBt: () -> Unit) {
     val (text, action) = when {
-        !state.permissionsGranted -> stringResource(R.string.bt_permission_denied) to (stringResource(R.string.allow) to onPermissions)
+        !state.permissionsGranted -> stringResource(Res.string.bt_permission_denied) to (stringResource(Res.string.allow) to onPermissions)
         state.support == Support.NO_BLUETOOTH || state.support == Support.UNSUPPORTED ->
-            stringResource(R.string.bt_unsupported_use_cable) to null
-        !state.bluetoothOn -> stringResource(R.string.bt_off) to (stringResource(R.string.turn_on_bt) to onEnableBt)
-        state.message != null -> state.message to null
+            stringResource(Res.string.bt_unsupported_use_cable) to null
+        !state.bluetoothOn -> stringResource(Res.string.bt_off) to (stringResource(Res.string.turn_on_bt) to onEnableBt)
+        state.message != null -> state.message.asString() to null
         else -> return
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
@@ -155,9 +186,9 @@ private fun ComputerRow(
             Column(Modifier.weight(1f)) {
                 Text(item.name, style = Type.body)
                 val status = when (item.link) {
-                    Link.CONNECTED -> if (item.via != null) stringResource(R.string.connected_via, item.via) else stringResource(R.string.connected)
-                    Link.CONNECTING -> stringResource(R.string.connecting)
-                    Link.RECONNECTING -> stringResource(R.string.reconnecting)
+                    Link.CONNECTED -> if (item.via != null) stringResource(Res.string.connected_via, item.via) else stringResource(Res.string.connected)
+                    Link.CONNECTING -> stringResource(Res.string.connecting)
+                    Link.RECONNECTING -> stringResource(Res.string.reconnecting)
                     Link.IDLE -> item.detail
                 }
                 Text(status, style = Type.small.copy(color = if (item.link == Link.CONNECTED) Palette.Olive else Palette.TextDim))
@@ -167,16 +198,16 @@ private fun ComputerRow(
                 Spacer(Modifier.width(10.dp))
             }
             when {
-                !item.paired -> FlatButton(stringResource(R.string.pair), onPair, Modifier.width(130.dp))
+                !item.paired -> FlatButton(stringResource(Res.string.pair), onPair, Modifier.width(130.dp))
                 item.link == Link.IDLE -> FlatButton(
-                    stringResource(R.string.connect), onConnect, Modifier.width(130.dp),
+                    stringResource(Res.string.connect), onConnect, Modifier.width(130.dp),
                     enabled = item.transport == Transport.RATATOSKR || canConnectBluetooth,
                 )
-                else -> FlatButton(stringResource(R.string.disconnect), onDisconnect, Modifier.width(130.dp))
+                else -> FlatButton(stringResource(Res.string.disconnect), onDisconnect, Modifier.width(130.dp))
             }
             if (item.paired && item.transport == Transport.RATATOSKR && item.link == Link.IDLE) {
                 Spacer(Modifier.width(8.dp))
-                FlatButton(stringResource(R.string.forget), onForget)
+                FlatButton(stringResource(Res.string.forget), onForget)
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -201,8 +232,8 @@ private fun AddressDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
     var text by remember { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss) {
         DialogPanel {
-            Text(stringResource(R.string.add_by_address), style = Type.title)
-            Note(stringResource(R.string.address_note))
+            Text(stringResource(Res.string.add_by_address), style = Type.title)
+            Note(stringResource(Res.string.address_note))
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
@@ -218,8 +249,8 @@ private fun AddressDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FlatButton(stringResource(R.string.search), { onSubmit(text) }, enabled = text.isNotBlank(), active = text.isNotBlank())
-                FlatButton(stringResource(R.string.cancel), onDismiss)
+                FlatButton(stringResource(Res.string.search), { onSubmit(text) }, enabled = text.isNotBlank(), active = text.isNotBlank())
+                FlatButton(stringResource(Res.string.cancel), onDismiss)
             }
         }
     }
@@ -229,11 +260,11 @@ private fun AddressDialog(onDismiss: () -> Unit, onSubmit: (String) -> Unit) {
 private fun PairingDialog(p: PairingState, onConfirm: () -> Unit, onCancel: () -> Unit) {
     Dialog(onDismissRequest = onCancel) {
         DialogPanel {
-            Text(stringResource(R.string.pair_with, p.name), style = Type.title)
+            Text(stringResource(Res.string.pair_with, p.name), style = Type.title)
             when (p.stage) {
                 PairStage.WAITING -> {
-                    Text(stringResource(R.string.waiting_computer), style = Type.body)
-                    FlatButton(stringResource(R.string.cancel), onCancel)
+                    Text(stringResource(Res.string.waiting_computer), style = Type.body)
+                    FlatButton(stringResource(Res.string.cancel), onCancel)
                 }
                 PairStage.CODE -> {
                     val code = p.code.orEmpty()
@@ -241,15 +272,15 @@ private fun PairingDialog(p: PairingState, onConfirm: () -> Unit, onCancel: () -
                         if (code.length == 6) "${code.take(3)} ${code.drop(3)}" else code,
                         style = Type.title.copy(fontSize = 34.sp, letterSpacing = 2.sp),
                     )
-                    Text(stringResource(R.string.check_code), style = Type.body)
+                    Text(stringResource(Res.string.check_code), style = Type.body)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FlatButton(stringResource(R.string.codes_match), onConfirm, active = true)
-                        FlatButton(stringResource(R.string.cancel), onCancel)
+                        FlatButton(stringResource(Res.string.codes_match), onConfirm, active = true)
+                        FlatButton(stringResource(Res.string.cancel), onCancel)
                     }
                 }
                 PairStage.CONFIRMING -> {
-                    Text(stringResource(R.string.confirm_on_computer), style = Type.body)
-                    FlatButton(stringResource(R.string.cancel), onCancel)
+                    Text(stringResource(Res.string.confirm_on_computer), style = Type.body)
+                    FlatButton(stringResource(Res.string.cancel), onCancel)
                 }
             }
         }

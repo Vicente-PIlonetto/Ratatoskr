@@ -26,3 +26,5 @@ actual fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray =
 private val random = SecureRandom()
 
 actual fun secureRandomBytes(count: Int): ByteArray = ByteArray(count).also(random::nextBytes)
+
+actual fun sleepNanos(nanos: Long) = java.util.concurrent.locks.LockSupport.parkNanos(nanos)

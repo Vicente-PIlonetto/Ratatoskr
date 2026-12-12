@@ -74,3 +74,11 @@ actual fun secureRandomBytes(count: Int): ByteArray {
     check(status == 0) { "SecRandomCopyBytes falhou: $status" }
     return out
 }
+
+actual fun sleepNanos(nanos: Long) {
+    if (nanos > 0) platform.posix.usleep((nanos / 1000).toUInt())
+}
+
+actual fun boostCurrentThread() {
+    NSThread.setThreadPriority(1.0)
+}

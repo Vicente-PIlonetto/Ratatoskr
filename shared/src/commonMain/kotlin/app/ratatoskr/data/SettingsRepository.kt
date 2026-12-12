@@ -1,6 +1,5 @@
 package app.ratatoskr.data
 
-import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
@@ -10,7 +9,6 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
 import app.ratatoskr.core.gesture.SwipeDirection
 import app.ratatoskr.core.shortcuts.Profile
 import app.ratatoskr.core.shortcuts.ShortcutPreset
@@ -23,13 +21,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.net.URLDecoder
-import java.net.URLEncoder
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore("settings")
-
-class SettingsRepository(context: Context, private val scope: CoroutineScope) {
-    private val store = context.applicationContext.dataStore
+/** Preferências num DataStore criado pela plataforma (arquivo "settings"). */
+class SettingsRepository(private val store: DataStore<Preferences>, private val scope: CoroutineScope) {
 
     private object K {
         val screenButtons = booleanPreferencesKey("screen_buttons")
@@ -113,14 +107,14 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
     }
 
     private fun encodeComputer(c: NetComputer) =
-        listOf(c.id, URLEncoder.encode(c.name, "UTF-8"), c.host, c.port.toString(), c.key, c.btAddress.orEmpty())
+        listOf(c.id, urlEncode(c.name), c.host, c.port.toString(), c.key, c.btAddress.orEmpty())
             .joinToString("|")
 
     private fun decodeComputer(s: String): NetComputer? {
         val f = s.split('|')
         if (f.size < 5) return null
         return NetComputer(
-            f[0], URLDecoder.decode(f[1], "UTF-8"), f[2], f[3].toIntOrNull() ?: return null, f[4],
+            f[0], urlDecode(f[1]), f[2], f[3].toIntOrNull() ?: return null, f[4],
             f.getOrNull(5)?.takeIf { it.isNotBlank() },
         )
     }
@@ -188,4 +182,40 @@ class SettingsRepository(context: Context, private val scope: CoroutineScope) {
     fun resetAdvanced() = edit {
         it.remove(K.tapSlop); it.remove(K.tapTimeout); it.remove(K.deadZone); it.remove(K.reportRate)
     }
+}
+
+// Igual ao URLEncoder/URLDecoder do Java (UTF-8, espaço vira "+"), para ler o que já foi salvo.
+private const val URL_SAFE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-*_"
+private const val HEX_UPPER = "0123456789ABCDEF"
+
+internal fun urlEncode(text: String): String = buildString {
+    for (b in text.encodeToByteArray()) {
+        val c = (b.toInt() and 0xFF).toChar()
+        when {
+            c in URL_SAFE -> append(c)
+            c == ' ' -> append('+')
+            else -> {
+                val v = b.toInt() and 0xFF
+                append('%').append(HEX_UPPER[v shr 4]).append(HEX_UPPER[v and 0xF])
+            }
+        }
+    }
+}
+
+internal fun urlDecode(text: String): String {
+    val out = ArrayList<Byte>(text.length)
+    var i = 0
+    while (i < text.length) {
+        val c = text[i]
+        when {
+            c == '+' -> out += ' '.code.toByte()
+            c == '%' && i + 2 < text.length -> {
+                out += text.substring(i + 1, i + 3).toInt(16).toByte()
+                i += 2
+            }
+            else -> c.toString().encodeToByteArray().forEach { out += it }
+        }
+        i++
+    }
+    return out.toByteArray().decodeToString()
 }
