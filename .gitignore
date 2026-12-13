@@ -7,3 +7,6 @@ local.properties
 apk/
 __pycache__/
 *.pyc
+
+# IPA baixado do CI
+ipa-out/
