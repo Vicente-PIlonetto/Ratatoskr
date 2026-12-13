@@ -80,7 +80,7 @@ class NetEndToEndTest {
         val udpPort = freeUdpPort()
         val cablePort = freeTcpPort()
         start("--config", config, "run", "--port", "$udpPort", "--cable-port", "$cablePort",
-            "--dry-run", "--auto-accept-pairing", "--no-gui", "--no-usb", "--no-control")
+            "--dry-run", "--auto-accept-pairing", "--no-gui", "--no-usb", "--no-control", "--no-mdns")
         assertTrue(waitFor { output.any { it.startsWith("Listening") } })
         val pc = Endpoint.Udp("127.0.0.1", udpPort)
 

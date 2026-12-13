@@ -170,6 +170,7 @@ class Window(Adw.ApplicationWindow):
             ok = system.run_root_fix(fixes)
             if ok and "firewall" in fixes:
                 self.send({"cmd": "set", "key": "firewall_confirmed", "value": True})
+                self.send({"cmd": "set", "key": "firewall_mdns", "value": True})
             if ok and "udev" in fixes:
                 # O serviço precisa reabrir o /dev/uinput com a permissão nova.
                 subprocess.run(["systemctl", "--user", "restart", "ratatoskr.service"], check=False)
@@ -187,7 +188,7 @@ class Window(Adw.ApplicationWindow):
 
     def _firewall_ok(self):
         st = self.state or {}
-        return not system.ufw_active() or st.get("seen_remote_udp") or st.get("firewall_confirmed")
+        return not system.ufw_active() or system.firewall_ok(st)
 
     def _fixes(self):
         fixes = []

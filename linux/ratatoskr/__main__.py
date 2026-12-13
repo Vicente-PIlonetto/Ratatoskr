@@ -18,6 +18,7 @@ def main(argv=None):
     run.add_argument("--no-gui", action="store_true", help=argparse.SUPPRESS)
     run.add_argument("--no-usb", action="store_true", help=argparse.SUPPRESS)
     run.add_argument("--no-control", action="store_true", help=argparse.SUPPRESS)
+    run.add_argument("--no-mdns", action="store_true", help=argparse.SUPPRESS)
     sub.add_parser("gui", help="open the window")
     sub.add_parser("fix", help="apply missing system fixes (asks for the password)")
     args = ap.parse_args(argv)
@@ -31,10 +32,11 @@ def main(argv=None):
     config = Config(args.config)
 
     if args.cmd == "fix":
-        fixes = system.needed_fixes(bool(config.get("firewall_confirmed") or config.get("seen_remote_udp")))
+        fixes = system.needed_fixes(system.firewall_ok(config))
         ok = system.run_root_fix(fixes)
         if ok and "firewall" in fixes:
             config.set("firewall_confirmed", True)
+            config.set("firewall_mdns", True)
         print(_("Nothing to fix.") if not fixes else (_("Fixed.") if ok else _("Could not fix.")))
         return 0 if ok else 1
 
@@ -57,6 +59,7 @@ def main(argv=None):
         spawn_gui=not args.no_gui,
         usb=not args.no_usb,
         control=not args.no_control,
+        mdns=not args.no_mdns,
     )
     try:
         d.serve_forever()

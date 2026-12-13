@@ -14,6 +14,7 @@ from . import protocol as p
 from . import system
 from .usb import CableWatcher
 from .ios import IosWatcher
+from .mdns import MdnsResponder
 
 SESSION_TIMEOUT = 5.0
 PAIR_TIMEOUT = 120.0
@@ -77,7 +78,7 @@ class AccessoryRoute:
 
 class Daemon:
     def __init__(self, config, output, port=p.DATA_PORT, cable_port=p.CABLE_PORT, log=print,
-                 auto_accept=False, spawn_gui=True, usb=True, control=True):
+                 auto_accept=False, spawn_gui=True, usb=True, control=True, mdns=True):
         self.config = config
         self.out = output
         self.port = port
@@ -102,6 +103,11 @@ class Daemon:
                                   self.broadcast, log) if usb else None
         self.ios = IosWatcher(self._on_ios_stream, self.broadcast, log) if usb else None
         self.control_enabled = control
+        self.mdns = MdnsResponder(config, port, log, on_remote=self._saw_remote_mdns) if mdns else None
+
+    def _saw_remote_mdns(self):
+        if not self.config.get("seen_remote_mdns"):
+            self.config.set("seen_remote_mdns", True)
 
     # ------------------------------------------------------------ laços
 
@@ -114,6 +120,8 @@ class Daemon:
             self.cable.start()
         if self.ios:
             self.ios.start()
+        if self.mdns:
+            self.mdns.start()
         while True:
             try:
                 self.udp.settimeout(0.5)
@@ -370,6 +378,8 @@ class Daemon:
             "cable": {**(self.cable.status() if self.cable else {}), **(self.ios.status() if self.ios else {})} or None,
             "seen_remote_udp": bool(self.config.get("seen_remote_udp")),
             "firewall_confirmed": bool(self.config.get("firewall_confirmed")),
+            "seen_remote_mdns": bool(self.config.get("seen_remote_mdns")),
+            "firewall_mdns": bool(self.config.get("firewall_mdns")),
         }
 
     def broadcast(self):

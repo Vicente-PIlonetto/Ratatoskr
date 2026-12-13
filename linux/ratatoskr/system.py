@@ -82,6 +82,13 @@ def has_interface(name):
     return os.path.exists(f"/sys/class/net/{name}")
 
 
+def firewall_ok(st):
+    """O Ratatoskr (47822) e o Bonjour (5353) passam: já se viu tráfego de fora ou o ajuste foi feito."""
+    ratatoskr = st.get("seen_remote_udp") or st.get("firewall_confirmed")
+    bonjour = st.get("seen_remote_mdns") or st.get("firewall_mdns")
+    return bool(ratatoskr and bonjour)
+
+
 def needed_fixes(firewall_confirmed):
     fixes = []
     if not uinput_ok() or not usb_rule_installed():
@@ -123,7 +130,8 @@ def _root_fix(argv):
     if "firewall" in fixes:
         for n in filter(None, nets):
             ipaddress.ip_network(n)  # só aceita redes válidas
-            subprocess.run(["ufw", "allow", "proto", "udp", "from", n, "to", "any", "port", "47822",
+            # 47822: o Ratatoskr; 5353: o Bonjour, para o iPad achar o computador.
+            subprocess.run(["ufw", "allow", "proto", "udp", "from", n, "to", "any", "port", "47822,5353",
                             "comment", "Ratatoskr"], check=False)
         if tailscale:
             subprocess.run(["ufw", "allow", "in", "on", "tailscale0", "to", "any", "port", "47822",
